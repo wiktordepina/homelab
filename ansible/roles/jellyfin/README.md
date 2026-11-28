@@ -4,13 +4,13 @@ Jellyfin media server role.
 
 ## Description
 
-This role installs and configures Jellyfin, a free media server for streaming movies, TV shows, and music.
+This role installs Jellyfin, a free media server for streaming movies, TV shows, and music, from pinned upstream `.deb` packages. Libraries and transcoding are configured in Jellyfin's dashboard, not by the role.
 
 ## Tasks
 
-- Installs Jellyfin and dependencies
-- Configures media library paths
-- Sets up hardware transcoding (with GPU support)
+- Creates the `jellyfin` system user and group, hands any file under `/var/lib/jellyfin` or `/etc/jellyfin` not owned by `jellyfin` back to `jellyfin:jellyfin`, and keeps both directories at `0750`. This runs before the packages install, so data restored as root is fixed before an upgrade's first start
+- Installs `jellyfin-ffmpeg`, `jellyfin-server` and `jellyfin-web`
+- Enables and starts the `jellyfin` service
 
 ## Upgrades
 
@@ -19,17 +19,17 @@ Bump the three package URLs in `vars/main.yml` together. The server package rest
 ## Requirements
 
 - Debian-based OS
-- GPU drivers installed (for hardware transcoding)
 - Media storage mounted
+- For hardware transcoding: the GPU device nodes passed through to the container, and userspace drivers that match the host's kernel module
 
 ## Variables
 
-Refer to `vars/main.yaml` for configuration options.
+Refer to `vars/main.yml` for the package URLs.
 
 ## Dependencies
 
 - `base`
-- `gpu_drivers` (for hardware transcoding)
+- `gpu_drivers`, optionally, for hardware transcoding. It only works when the container's driver version matches the host's, which is why 204 leaves it out for now (see `config/lxc/204.yaml`).
 
 ## Example Usage
 
@@ -49,7 +49,6 @@ pve_extra:
 ansible:
   roles:
     - base
-    - gpu_drivers
     - jellyfin
 ```
 
@@ -59,10 +58,9 @@ ansible:
 
 ## Handlers
 
-- Service restart handlers
+- `Start Jellyfin`: makes sure the service is running; never restarts it
 
 ## Notes
 
 - Container must be privileged (`unprivileged: false`) for GPU access
 - Media directories are mounted from the ZFS pool
-- NVIDIA GPU enables hardware-accelerated transcoding

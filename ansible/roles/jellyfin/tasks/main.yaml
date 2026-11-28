@@ -1,4 +1,70 @@
 ---
+# Created here, with the server postinst's parameters, so the ownership fix
+# has a user to chown to when data is restored onto a fresh rootfs before the
+# package is installed. The postinst skips both when they exist. No comment
+# field: the postinst's carries trailing commas this would rewrite each run.
+- name: Create jellyfin group
+  ansible.builtin.group:
+    name: jellyfin
+    system: true
+    state: present
+
+- name: Create jellyfin user
+  ansible.builtin.user:
+    name: jellyfin
+    group: jellyfin
+    system: true
+    home: /var/lib/jellyfin
+    shell: /bin/false
+    create_home: false
+
+- name: Check which jellyfin directories exist
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ jellyfin_owned_dirs }}"
+  register: jellyfin_dirs
+
+# The postinst only repairs ownership when a top-level directory is
+# root-owned, so root-owned files beneath a jellyfin-owned one survive every
+# upgrade and break the one-way migrations on first start. Group jellyfin, not
+# the postinst's adm: Jellyfin creates its own files with that group. -h keeps
+# a symlink's target out of it, and -xdev any mount beneath the directory.
+# Selected by owner only: a wrong group alone doesn't stop the service writing.
+- name: Hand stray files back to jellyfin
+  ansible.builtin.command:
+    argv:
+      - find
+      - "{{ item.item }}"
+      - -xdev
+      - "!"
+      - -user
+      - jellyfin
+      - -print
+      - -exec
+      - chown
+      - -h
+      - jellyfin:jellyfin
+      - "{}"
+      - +
+  loop: "{{ jellyfin_dirs.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stat.exists
+  register: jellyfin_ownership
+  changed_when: jellyfin_ownership.stdout | length > 0
+
+# Once the top level is no longer root-owned the postinst skips its own chmod,
+# so a restore could otherwise leave these wider than 0750.
+- name: Restrict the jellyfin directories
+  ansible.builtin.file:
+    path: "{{ item.item }}"
+    state: directory
+    mode: "0750"
+  loop: "{{ jellyfin_dirs.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stat.exists
+
 - name: Install jellyfin-ffmpeg
   ansible.builtin.apt:
     deb: "{{ jellyfin_ffmpeg_package_url }}"
