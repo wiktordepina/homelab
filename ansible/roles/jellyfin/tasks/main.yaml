@@ -1,4 +1,51 @@
 ---
+# Created here, with the server postinst's parameters, so the ownership fix
+# has a user to chown to when data is restored onto a fresh rootfs before the
+# package is installed. The postinst skips both when they exist. No comment
+# field: the postinst's carries trailing commas this would rewrite each run.
+- name: Create jellyfin group
+  ansible.builtin.group:
+    name: jellyfin
+    system: true
+    state: present
+
+- name: Create jellyfin user
+  ansible.builtin.user:
+    name: jellyfin
+    group: jellyfin
+    system: true
+    home: /var/lib/jellyfin
+    shell: /bin/false
+    create_home: false
+
+# The postinst only repairs ownership when the top-level directory is
+# root-owned, so root-owned files under a jellyfin-owned directory survive
+# every upgrade and break the one-way migrations on first start. Runs before
+# the installs because the server package starts Jellyfin itself. The group is
+# jellyfin, not the postinst's adm, because Jellyfin creates its files with
+# that group. Selected by owner only: a wrong group alone doesn't stop the
+# service writing. -h keeps a symlink's target out of it, and -xdev any mount
+# beneath the directory.
+- name: Hand stray files under the data directory back to jellyfin
+  ansible.builtin.command:
+    argv:
+      - find
+      - /var/lib/jellyfin
+      - -xdev
+      - "!"
+      - -user
+      - jellyfin
+      - -print
+      - -exec
+      - chown
+      - -h
+      - jellyfin:jellyfin
+      - "{}"
+      - +
+    removes: /var/lib/jellyfin
+  register: jellyfin_data_ownership
+  changed_when: jellyfin_data_ownership.stdout | default('') | length > 0
+
 - name: Install jellyfin-ffmpeg
   ansible.builtin.apt:
     deb: "{{ jellyfin_ffmpeg_package_url }}"

@@ -14,7 +14,7 @@ This role installs and configures Jellyfin, a free media server for streaming mo
 
 ## Upgrades
 
-Bump the three package URLs in `vars/main.yml` together. The server package restarts the service itself on upgrade, so the role's handler only makes sure it is running and never restarts it mid-migration. For a major version, follow [the upgrade runbook](../../../docs/runbooks/upgrade-jellyfin.md).
+Before installing anything, the role hands any file under `/var/lib/jellyfin` not owned by `jellyfin` back to `jellyfin:jellyfin`, creating the user first if the data was restored before the package was installed. Bump the three package URLs in `vars/main.yml` together. The server package restarts the service itself on upgrade, so the role's handler only makes sure it is running and never restarts it mid-migration. For a major version, follow [the upgrade runbook](../../../docs/runbooks/upgrade-jellyfin.md).
 
 ## Requirements
 
