@@ -69,7 +69,7 @@ gh workflow run _lxc.yml --ref main -f vmid="204 - jellyfin" -f tf_action=apply
 gh run watch "$(gh run list --workflow=_lxc.yml --limit 1 --json databaseId -q '.[0].databaseId')"
 ```
 
-Before installing anything, the role hands any file under `/var/lib/jellyfin` not owned by `jellyfin` back to `jellyfin:jellyfin`, so the migrations can rewrite every file they need to. The role installs ffmpeg first, then the server, whose install script starts Jellyfin, and then the web client. Its handler only makes sure the service is running and never restarts it, so the converge cannot interrupt the migrations.
+Before installing anything, the role hands any file under `/var/lib/jellyfin` or `/etc/jellyfin` not owned by `jellyfin` back to `jellyfin:jellyfin`, so the migrations can rewrite every file they need to. The role installs ffmpeg first, then the server, whose install script starts Jellyfin, and then the web client. Its handler only makes sure the service is running and never restarts it, so the converge cannot interrupt the migrations.
 
 ## 6. Let the migrations finish
 

@@ -2,3 +2,6 @@
 jellyfin_ffmpeg_package_url: https://repo.jellyfin.org/files/ffmpeg/debian/8.x/8.1.3-2/amd64/jellyfin-ffmpeg8_8.1.3-2-bookworm_amd64.deb
 jellyfin_server_package_url: https://repo.jellyfin.org/files/server/debian/stable/v12.4/amd64/jellyfin-server_12.4+deb12_amd64.deb
 jellyfin_web_package_url: https://repo.jellyfin.org/files/server/debian/stable/v12.4/amd64/jellyfin-web_12.4+deb12_all.deb
+jellyfin_owned_dirs:
+  - /var/lib/jellyfin
+  - /etc/jellyfin

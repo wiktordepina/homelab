@@ -8,13 +8,13 @@ This role installs Jellyfin, a free media server for streaming movies, TV shows,
 
 ## Tasks
 
-- Creates the `jellyfin` system user and group, and hands any file under `/var/lib/jellyfin` not owned by `jellyfin` back to `jellyfin:jellyfin`
+- Creates the `jellyfin` system user and group, hands any file under `/var/lib/jellyfin` or `/etc/jellyfin` not owned by `jellyfin` back to `jellyfin:jellyfin`, and keeps both directories at `0750`. This runs before the packages install, so data restored as root is fixed before an upgrade's first start
 - Installs `jellyfin-ffmpeg`, `jellyfin-server` and `jellyfin-web`
 - Enables and starts the `jellyfin` service
 
 ## Upgrades
 
-Before installing anything, the role hands any file under `/var/lib/jellyfin` not owned by `jellyfin` back to `jellyfin:jellyfin`, creating the user first if the data was restored before the package was installed. Bump the three package URLs in `vars/main.yml` together. The server package restarts the service itself on upgrade, so the role's handler only makes sure it is running and never restarts it mid-migration. For a major version, follow [the upgrade runbook](../../../docs/runbooks/upgrade-jellyfin.md).
+Bump the three package URLs in `vars/main.yml` together. The server package restarts the service itself on upgrade, so the role's handler only makes sure it is running and never restarts it mid-migration. For a major version, follow [the upgrade runbook](../../../docs/runbooks/upgrade-jellyfin.md).
 
 ## Requirements
 
