@@ -29,7 +29,7 @@ Refer to `vars/main.yml` for the package URLs.
 ## Dependencies
 
 - `base`
-- `gpu_drivers`, optionally, for hardware transcoding. It only works when the container's driver version matches the host's, which is why 204 leaves it out for now (see `config/lxc/204.yaml`).
+- `gpu_drivers`, optionally, for hardware transcoding. It only works when the host's NVIDIA module is loaded and the container's userspace drivers are the same package version, which in practice means the same Debian release as the host.
 
 ## Example Usage
 

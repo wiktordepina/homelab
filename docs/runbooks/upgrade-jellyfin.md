@@ -106,3 +106,109 @@ Revert the URL bump in a PR, merge it and converge 204 again. If the old server 
 ```bash
 ./run/host-ssh 204 'cd /tmp && curl -fLO <old-server-url> && curl -fLO <old-web-url> && apt-get install -y --allow-downgrades ./jellyfin-server_*.deb ./jellyfin-web_*.deb'
 ```
+
+## Rebuilding 204 onto a new Debian release
+
+204 has to run the same Debian release as the PVE host: the `gpu_drivers` role installs NVIDIA userspace libraries that must be the same package version as the host's kernel module, and only the same release provides that. Moving 204 to a new release means replacing the container from a new template and restoring Jellyfin's state onto it. Only `/var/lib/jellyfin` and `/etc/jellyfin` are carried over; the media are bind mounts from PVE and are untouched.
+
+Changing `ostemplate` makes Terraform replace the container, and the LXC workflow applies without a pause. So the apply runs from the topic branch, only after the backups exist, and the PR merges straight after the checks below. While the PR is open, an apply of 204 from `main` would rebuild it on the old template.
+
+### Prepare the branch
+
+On a topic branch, set `ostemplate` in `config/lxc/204.yaml` to the new release's template (it must already be in PVE's `local:vztmpl`), and bump the three package URLs in `ansible/roles/jellyfin/vars/main.yml` to the builds for that release at the **same** Jellyfin version as 204 runs today. The restored database then needs no migration. Check the URLs as in step 2, and check the current version:
+
+```bash
+./run/host-ssh 204 dpkg-query -W jellyfin-server
+```
+
+Record a baseline to compare against after the restore:
+
+```bash
+./run/host-ssh 204 'python3 -c "import sqlite3; c = sqlite3.connect(\"file:/var/lib/jellyfin/data/jellyfin.db?mode=ro\", uri=True); print(c.execute(\"select count(*) from BaseItems\").fetchone(), c.execute(\"select Username from Users order by 1\").fetchall(), c.execute(\"select count(*) from UserData\").fetchone())"'
+```
+
+### Back up
+
+Take a stop-mode dump of the whole container, and keep a copy of its Terraform state beside it. The dump restarts the container when it finishes, so it comes before the state tarball:
+
+```bash
+./run/pve-ssh 'mkdir -p /zpool/migrations/204 && vzdump 204 --mode stop --compress zstd --dumpdir /zpool/migrations/204 && cp /zpool/terraform/lxc-204.tfstate /zpool/migrations/204/ && ls -lh /zpool/migrations/204'
+```
+
+Stop Jellyfin and keep it stopped, then stream the state to PVE and compare checksums at both ends:
+
+```bash
+./run/host-ssh 204 'systemctl disable --now jellyfin'
+./run/host-ssh 204 'tar -C / -czf /root/jellyfin-state.tar.gz --exclude=var/lib/jellyfin/transcodes var/lib/jellyfin etc/jellyfin && sha256sum /root/jellyfin-state.tar.gz'
+./run/host-ssh 204 'cat /root/jellyfin-state.tar.gz' | ./run/pve-ssh 'cat > /zpool/migrations/204/jellyfin-state.tar.gz && sha256sum /zpool/migrations/204/jellyfin-state.tar.gz'
+```
+
+The two hashes must match.
+
+### Replace the container
+
+Push the branch and plan from it. `gh workflow run` returns before the run is registered, so wait for a run ID newer than the last one rather than watching whichever run is listed first:
+
+```bash
+last=$(gh run list --workflow=_lxc.yml --limit 1 --json databaseId -q '.[0].databaseId')
+gh workflow run _lxc.yml --ref <branch> -f vmid="204 - jellyfin" -f tf_action=plan
+until run=$(gh run list --workflow=_lxc.yml --limit 1 --json databaseId -q '.[0].databaseId') && [ "$run" != "$last" ]; do sleep 2; done
+gh run watch "$run"
+```
+
+The plan must show `1 to add, 0 to change, 1 to destroy`, all on `proxmox_lxc.container`. Stop if it shows anything else. Then apply from the same branch:
+
+```bash
+last=$(gh run list --workflow=_lxc.yml --limit 1 --json databaseId -q '.[0].databaseId')
+gh workflow run _lxc.yml --ref <branch> -f vmid="204 - jellyfin" -f tf_action=apply
+until run=$(gh run list --workflow=_lxc.yml --limit 1 --json databaseId -q '.[0].databaseId') && [ "$run" != "$last" ]; do sleep 2; done
+gh run watch "$run"
+```
+
+The new container has a new MAC address, and NetAlertX reports a new device. The router keeps the old MAC for 204's address until its ARP entry expires, so anything routed to 204, including the runner's converge, cannot reach it until then. If the apply fails at `Wait until LXC 204 is back up`, check from a host on the same subnet, then flush the entry for `10.20.1.204` in OPNsense under Interfaces -> Diagnostics -> ARP Table and apply again:
+
+```bash
+./run/host-ssh 205 'ping -c2 -W1 10.20.1.204; ip neigh show 10.20.1.204'
+```
+
+Replies from 205 but not from the laptop mean the router's entry is stale.
+
+The new container has a new SSH host key and does not trust the laptop yet:
+
+```bash
+ssh-keygen -R 10.20.1.204
+./run/pve-ssh ssh-keygen -R 10.20.1.204
+./run/host-key-push 204
+```
+
+### Restore
+
+The converge installed and started a fresh Jellyfin, which has created an empty database and is showing its setup wizard. Replace its state with the backup:
+
+```bash
+./run/host-ssh 204 systemctl stop jellyfin
+./run/host-ssh 204 'rm -rf /var/lib/jellyfin /etc/jellyfin'
+./run/pve-ssh 'cat /zpool/migrations/204/jellyfin-state.tar.gz' | ./run/host-ssh 204 'tar -C / -xzf -'
+```
+
+Apply from the branch once more. Terraform has nothing to change; the role hands the restored files to `jellyfin`, sets the directory modes and starts the service.
+
+### Check
+
+- The baseline query above returns the same numbers.
+- `./run/host-ssh 204 'grep VERSION= /etc/os-release; dpkg-query -W jellyfin-server'` shows the new release and the expected version.
+- Signing in as an existing user works, and the plugins listed under Dashboard -> Plugins are loaded.
+- A transcode (lower the bitrate on a client to force one) runs, and its `FFmpeg.Transcode-*.log` under `/var/log/jellyfin` shows `speed=` above `1x`. Use the hardware acceleration setting 204 had before the rebuild.
+- If 204 lists `gpu_drivers`: `./run/host-ssh 204 nvidia-smi -L` lists the GPU, and the transcode above runs with NVIDIA NVENC selected under Dashboard -> Playback -> Transcoding. This needs the host's driver loaded: `./run/pve-ssh nvidia-smi -L` must list the GPU first.
+
+Then merge the PR, and plan 204 from `main`; it must show no changes. Once you are happy, remove `/zpool/migrations/204` on PVE and `/root/jellyfin-state.tar.gz` on 204.
+
+### Rolling back the rebuild
+
+At any point after the apply, put the old container and its Terraform state back, then close the PR without merging:
+
+```bash
+./run/pve-ssh 'pct stop 204; pct restore 204 /zpool/migrations/204/vzdump-lxc-204-<timestamp>.tar.zst --force --storage local-zpool && cp /zpool/migrations/204/lxc-204.tfstate /zpool/terraform/lxc-204.tfstate && pct start 204'
+```
+
+`--storage` matters: without it the root disk is restored onto PVE's `local` storage. Clear the host keys and push the laptop key again, as above, and plan 204 from `main`; it must show no changes.
