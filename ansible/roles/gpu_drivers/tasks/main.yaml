@@ -162,4 +162,7 @@
       - libnvidia-tesla-535-encode1
       - libnvidia-tesla-535-nvcuvid1
     state: present
+    # smi recommends the kernel DKMS package, which pulls in the whole host
+    # driver stack, Xorg and a persistence daemon that cannot run here
+    install_recommends: false
   when: not gpu_drivers_install_kernel_module
