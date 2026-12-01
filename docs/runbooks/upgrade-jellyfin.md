@@ -109,7 +109,7 @@ Revert the URL bump in a PR, merge it and converge 204 again. If the old server 
 
 ## Rebuilding 204 onto a new Debian release
 
-204 has to run the same Debian release as the PVE host: the `gpu_drivers` role installs NVIDIA userspace libraries that must be the same upstream driver version as the host's kernel module, and in practice only the same release provides that. Moving 204 to a new release means replacing the container from a new template and restoring Jellyfin's state onto it. Only `/var/lib/jellyfin` and `/etc/jellyfin` are carried over; the media are bind mounts from PVE and are untouched.
+204 has to run the same Debian release as the PVE host: the `gpu_drivers` role installs NVIDIA userspace libraries that must be the same upstream driver version as the host's kernel module, and in practice only the same release provides that. The host's DKMS build may be a newer Debian revision of that version; see the `gpu_drivers` README. Moving 204 to a new release means replacing the container from a new template and restoring Jellyfin's state onto it. Only `/var/lib/jellyfin` and `/etc/jellyfin` are carried over; the media are bind mounts from PVE and are untouched.
 
 Changing `ostemplate` makes Terraform replace the container, and the LXC workflow applies without a pause. So the apply runs from the topic branch, only after the backups exist, and the PR merges straight after the checks below. While the PR is open, an apply of 204 from `main` would rebuild it on the old template.
 
