@@ -1,4 +1,5 @@
 ---
-# First snapshot.debian.org timestamp whose sid holds gpu_drivers_dkms_version.
-gpu_drivers_dkms_snapshot: 20261026T082512Z
-gpu_drivers_dkms_version: 535.274.02-3
+# sid build with the Linux 7.0 fixes, from the first snapshot.debian.org
+# timestamp that holds it; the checksum matches that snapshot's signed index.
+gpu_drivers_dkms_url: https://snapshot.debian.org/archive/debian/20261026T082512Z/pool/non-free/n/nvidia-graphics-drivers-tesla-535/nvidia-tesla-535-kernel-dkms_535.274.02-3_amd64.deb
+gpu_drivers_dkms_sha256: cfd2e418b6c346b950ce3909ca834f571af59453894ddf1612ef4fbec7095d4b

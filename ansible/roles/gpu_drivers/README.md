@@ -6,14 +6,14 @@ NVIDIA proprietary driver installation via Debian's non-free repo, using the Tes
 
 Installs the NVIDIA driver in one of two modes, auto-selected by host type:
 
-- **Bare metal (PVE host)** — kernel headers for every installed kernel of the running series, the `nvidia-tesla-535-driver` metapackage (pulls userspace + persistence daemon), and `nvidia-tesla-535-kernel-dkms` (the DKMS-built kernel module), taken from a pinned Debian sid snapshot (see below). The role fails before `modprobe` if DKMS has not built the module for the running kernel.
+- **Bare metal (PVE host)** — kernel headers for every installed kernel of the running series, the `nvidia-tesla-535-driver` metapackage (pulls userspace + persistence daemon), and `nvidia-tesla-535-kernel-dkms` (the DKMS-built kernel module), a single sid build fetched from snapshot.debian.org (see below). The role fails before `modprobe` if DKMS has not built the module for every installed kernel of the running series.
 - **LXC** — userspace only: `nvidia-tesla-535-smi`, `libnvidia-tesla-535-encode1` (NVENC), `libnvidia-tesla-535-nvcuvid1` (NVDEC). The kernel module is supplied by the host via bind-mounted `/dev/nvidia*` device files declared in the container's `pve_extra` section.
 
 Host module and LXC userspace must be the same upstream driver version (535.274.02 today); a mismatch breaks `nvidia-smi`, NVENC, and CUDA workloads. The Debian revision may differ, so the host's sid DKMS build works with trixie userspace in the container.
 
 ## Why Tesla 535 specifically
 
-Tesla 535 is NVIDIA's **Long-Term Support Branch (LTSB)**. It is the only currently-maintained branch that:
+Tesla 535 is NVIDIA's **Long-Term Support Branch (LTSB)**. It is the only branch that:
 
 - Still supports older GPU generations the homelab uses (Pascal P-series Quadro, GTX 10xx).
 - Is packaged by Debian at all: NVIDIA's 580 branch, Pascal's last, is not.
@@ -29,19 +29,23 @@ The other available options were ruled out:
 
 Trixie's `nvidia-tesla-535-kernel-dkms` (535.274.02-1~deb13u1) does not build against PVE's 7.0 kernel series. Sid's 535.274.02-3 backports the upstream fixes for Linux 7.0 and 7.2 (Debian bug #1136778), keeps the same upstream version, and depends only on packages trixie already provides. It also `Provides: nvidia-tesla-535-kernel-535.274.02`, which trixie's `nvidia-tesla-535-driver` accepts.
 
-The role adds a `snapshot.debian.org` source fixed at the first timestamp holding that build (`vars/main.yaml`), `non-free` only, at apt priority 1, and pins the one package to that version at 990. A fixed snapshot rather than live sid keeps the build installable after sid moves on and never pulls an unreviewed revision. Only that package should ever be installed from it:
+The role downloads that one `.deb` from a fixed `snapshot.debian.org` timestamp, checks it against the SHA-256 in `vars/main.yaml` (taken from that snapshot's signed package index), and installs it before `nvidia-tesla-535-driver`. There is no sid apt source, so nothing else can come from sid, and the snapshot keeps the exact build downloadable after sid moves on. A later trixie build with a higher version replaces it through normal upgrades. To see which build is installed:
 
 ```bash
-./run/pve-ssh "apt list --installed 2>/dev/null | grep -E '/(sid|unstable)'"
+./run/pve-ssh dpkg-query -W nvidia-tesla-535-kernel-dkms
 ```
 
-Remove the source, the preferences file and the explicit version once trixie ships a build that compiles against the running kernel series:
+Drop the download and install tasks and their variables once trixie ships a build that compiles against the running kernel series:
 
 ```bash
 curl -s "https://api.ftp-master.debian.org/madison?package=nvidia-graphics-drivers-tesla-535&text=on"
 ```
 
-Installing a different DKMS build rebuilds the `nvidia-tesla-535/535.274.02` module for **every** kernel with headers, so a failed build leaves no working module on any kernel. To roll back, remove the source and preferences, then `apt install nvidia-tesla-535-kernel-dkms=535.274.02-1~deb13u1`.
+Installing a different DKMS build rebuilds the `nvidia-tesla-535/535.274.02` module for **every** kernel with headers, so a failed build leaves no working module on any kernel. To roll back, comment `gpu_drivers` out of `config/pve/playbook.yaml` and reinstall trixie's build:
+
+```bash
+./run/pve-ssh apt-get install -y --allow-downgrades nvidia-tesla-535-kernel-dkms=535.274.02-1~deb13u1
+```
 
 ## Variables
 
