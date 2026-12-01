@@ -4,6 +4,7 @@ terraform:
   hostname: jellyfin
   ostemplate: local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst
   ip_address: 10.20.1.204/16
+  hwaddr: "BC:24:11:DF:74:70"
   nameserver: 10.20.0.1
   cpu_core_count: 6
   memory: 4096

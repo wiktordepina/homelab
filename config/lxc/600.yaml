@@ -3,6 +3,7 @@ terraform:
   vmid: 600
   hostname: github-runner
   ip_address: 10.20.6.1/16
+  hwaddr: "BC:24:11:29:F0:44"
   nameserver: 10.20.0.1
   cpu_core_count: 4
   memory: 8192

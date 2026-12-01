@@ -3,6 +3,7 @@ terraform:
   vmid: 208
   hostname: cloudflared
   ip_address: 10.20.1.208/16
+  hwaddr: "BC:24:11:19:02:C1"
   nameserver: 10.20.0.1
   cpu_core_count: 6
   memory: 8192

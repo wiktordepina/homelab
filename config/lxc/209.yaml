@@ -3,6 +3,7 @@ terraform:
   vmid: 209
   hostname: signumminer
   ip_address: 10.20.1.209/16
+  hwaddr: "BC:24:11:6F:E7:8F"
   nameserver: 10.20.0.1
   cpu_core_count: 32
   memory: 8192

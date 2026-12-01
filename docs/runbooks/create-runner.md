@@ -274,7 +274,7 @@ It all goes through PVE (`pct create`, `pct push`, `pct exec`), so the laptop on
 
 ## 1. Declare the container
 
-`config/lxc/<vmid>.yaml`, in the `600–699` range, addressed `10.20.6.<vmid - 599>`. The schema is the ordinary one, with three differences: the template must be pinned, because the bootstrap does not guess one; the `/pve` mounts go under `pve_extra`, which the bootstrap writes into the container's Proxmox config before its first start, just as `ansible_lxc` does for other containers; and only the `terraform:` fields the bootstrap knows how to apply are allowed (`vmid`, `hostname`, `ip_address`, `nameserver`, `gateway`, `cpu_core_count`, `memory`, `swap`, `start_on_boot`, `rootfs_size`, `storage`, `network_bridge`, `ostemplate`). Anything else stops it with an error rather than being silently ignored. Apply runners are always unprivileged with nesting and keyctl.
+`config/lxc/<vmid>.yaml`, in the `600–699` range, addressed `10.20.6.<vmid - 599>`. The schema is the ordinary one, with three differences: the template must be pinned, because the bootstrap does not guess one; the `/pve` mounts go under `pve_extra`, which the bootstrap writes into the container's Proxmox config before its first start, just as `ansible_lxc` does for other containers; and only the `terraform:` fields the bootstrap knows how to apply are allowed (`vmid`, `hostname`, `ip_address`, `nameserver`, `gateway`, `cpu_core_count`, `memory`, `swap`, `start_on_boot`, `rootfs_size`, `storage`, `network_bridge`, `ostemplate`, `hwaddr`). Anything else stops it with an error rather than being silently ignored. Apply runners are always unprivileged with nesting and keyctl.
 
 ```yaml
 ---

@@ -8,6 +8,7 @@ terraform:
   vmid: 219
   hostname: ariel
   ip_address: 10.20.1.219/16
+  hwaddr: "BC:24:11:23:17:8B"
   nameserver: 10.20.0.1
   cpu_core_count: 2
   memory: 2048

@@ -3,6 +3,7 @@ terraform:
   vmid: 212
   hostname: mosquitto
   ip_address: 10.20.1.212/16
+  hwaddr: "BC:24:11:F3:C3:04"
   nameserver: 10.20.0.1
   cpu_core_count: 1
   memory: 512

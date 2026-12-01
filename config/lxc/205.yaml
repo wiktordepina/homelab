@@ -3,6 +3,7 @@ terraform:
   vmid: 205
   hostname: dockerhost
   ip_address: 10.20.1.205/16
+  hwaddr: "BC:24:11:45:78:CD"
   nameserver: 10.20.0.1
   cpu_core_count: 12
   memory: 25600

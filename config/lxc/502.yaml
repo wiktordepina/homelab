@@ -3,6 +3,7 @@ terraform:
   vmid: 502
   hostname: forge-runner-2
   ip_address: 10.20.5.3/16
+  hwaddr: "BC:24:11:74:BD:91"
   nameserver: 10.20.0.1
   cpu_core_count: 4
   memory: 4096
