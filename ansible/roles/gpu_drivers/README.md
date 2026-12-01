@@ -76,7 +76,6 @@ pve_extra:
   - dev0: /dev/nvidia0,gid=44,mode=0660
   - dev1: /dev/nvidiactl,gid=44,mode=0660
   - dev2: /dev/nvidia-uvm,gid=44,mode=0660
-  - dev3: /dev/nvidia-uvm-tools,gid=44,mode=0660
 
 ansible:
   roles:
@@ -91,9 +90,9 @@ Use PVE's `devN` entries, not raw `lxc.cgroup2.devices.allow` + `lxc.mount.entry
 
 - PVE grants the cgroup permission from the node's actual major:minor when the container starts. `nvidia-uvm` and `nvidia-caps` get dynamic majors, which change between driver and kernel versions, so hard-coded allow lines go stale silently.
 - PVE creates the nodes `0660 root:root` unless the entry says otherwise; the host node's mode does not carry over. `gid=44` (`video`) lets a service user in that group, such as `jellyfin`, open them.
-- A node missing on the host makes the container fail to start, rather than starting with an empty placeholder file as an `optional` bind mount does. The host must have created the nodes before PVE starts the container at boot.
+- A node missing on the host makes the container fail to start, rather than starting with an empty placeholder file as an `optional` bind mount does. The host must have created the nodes before PVE starts the container at boot. On PVE that relies on `nvidia` and `nvidia_uvm` in `/etc/modules` and a udev rule in `/etc/udev/rules.d/70-nvidia.rules` that runs `nvidia-modprobe -c0 -u` to create `/dev/nvidia-uvm`; this role manages neither.
 
-`nvidia-caps` is only needed for MIG, which these GPUs do not support.
+`nvidia-caps` is only needed for MIG, which these GPUs do not support, and `nvidia-uvm-tools` only for profiling; NVENC and NVDEC need neither.
 
 Check inside the container:
 

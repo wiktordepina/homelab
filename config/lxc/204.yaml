@@ -19,7 +19,6 @@ pve_extra:
   - dev0: /dev/nvidia0,gid=44,mode=0660
   - dev1: /dev/nvidiactl,gid=44,mode=0660
   - dev2: /dev/nvidia-uvm,gid=44,mode=0660
-  - dev3: /dev/nvidia-uvm-tools,gid=44,mode=0660
 
 ansible:
   roles:
