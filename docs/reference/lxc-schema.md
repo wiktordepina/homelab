@@ -29,7 +29,7 @@ The optional `hwaddr` field fixes the MAC address of `eth0`. A container must ke
 
 When `hwaddr` is set, the container uses it. When it is omitted, the MAC is derived from the VMID: the locally administered prefix `02:00:00` followed by the VMID, zero-padded to six decimal digits and split into pairs, so `204` becomes `02:00:00:00:02:04`. The derivation needs no input from anyone and keeps the VMID readable in the address. The locally administered prefix cannot collide with the MACs Proxmox generates itself.
 
-Containers created before the field existed have random Proxmox-generated MACs, and pin them explicitly so that adopting the field changes nothing. A new container leaves the field out.
+Containers created before the field existed have random Proxmox-generated MACs, and pin them explicitly so that adopting the field changes nothing. A new container leaves the field out. A pinned value stays for the container's life: changing or removing it changes the MAC of a running container on the next apply, which is the stale-ARP failure the field exists to prevent.
 
 Two format rules apply, and the provisioning step rejects a value that breaks either:
 
