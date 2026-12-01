@@ -165,6 +165,14 @@ until run=$(gh run list --workflow=_lxc.yml --limit 1 --json databaseId -q '.[0]
 gh run watch "$run"
 ```
 
+The new container has a new MAC address, and NetAlertX reports a new device. The router keeps the old MAC for 204's address until its ARP entry expires, so anything routed to 204, including the runner's converge, cannot reach it until then. If the apply fails at `Wait until LXC 204 is back up`, check from a host on the same subnet, then flush the entry for `10.20.1.204` in OPNsense under Interfaces -> Diagnostics -> ARP Table and apply again:
+
+```bash
+./run/host-ssh 205 'ping -c2 -W1 10.20.1.204; ip neigh show 10.20.1.204'
+```
+
+Replies from 205 but not from the laptop mean the router's entry is stale.
+
 The new container has a new SSH host key and does not trust the laptop yet:
 
 ```bash
@@ -194,8 +202,6 @@ Apply from the branch once more. Terraform has nothing to change; the role hands
 - If 204 lists `gpu_drivers`: `./run/host-ssh 204 nvidia-smi -L` lists the GPU, and the transcode above runs with NVIDIA NVENC selected under Dashboard -> Playback -> Transcoding. This needs the host's driver loaded: `./run/pve-ssh nvidia-smi -L` must list the GPU first.
 
 Then merge the PR, and plan 204 from `main`; it must show no changes. Once you are happy, remove `/zpool/migrations/204` on PVE and `/root/jellyfin-state.tar.gz` on 204.
-
-The new container has a new MAC address. The IP is static, so nothing breaks, but NetAlertX reports a new device.
 
 ### Rolling back the rebuild
 
