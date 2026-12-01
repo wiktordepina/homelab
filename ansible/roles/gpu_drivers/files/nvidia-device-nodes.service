@@ -12,11 +12,11 @@ RemainAfterExit=yes
 ExecStart=/usr/bin/nvidia-smi -L
 ExecStart=/usr/bin/nvidia-modprobe -c0 -u
 # devN passthrough refuses to start a container whose node is missing, so
-# fail here, where the cause is visible, instead.
+# fail here, where the cause is visible, instead. nvidia-uvm-tools is left
+# out: no container passes it through.
 ExecStartPost=/usr/bin/test -c /dev/nvidia0
 ExecStartPost=/usr/bin/test -c /dev/nvidiactl
 ExecStartPost=/usr/bin/test -c /dev/nvidia-uvm
-ExecStartPost=/usr/bin/test -c /dev/nvidia-uvm-tools
 
 [Install]
 WantedBy=multi-user.target pve-guests.service

@@ -91,9 +91,14 @@
     - gpu_drivers_install_kernel_module
     - gpu_drivers_dkms_current.rc | default(1) != 0
 
+# smi and persistenced only arrive as Recommends, but the device node unit
+# and the boot chain need both.
 - name: Install userspace and persistence daemon (host)
   ansible.builtin.apt:
-    name: nvidia-tesla-535-driver
+    name:
+      - nvidia-tesla-535-driver
+      - nvidia-tesla-535-smi
+      - nvidia-persistenced
     state: present
   when: gpu_drivers_install_kernel_module
 

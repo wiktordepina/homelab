@@ -20,14 +20,14 @@ systemd-modules-load         /etc/modules-load.d/gpu_drivers.conf: nvidia, nvidi
         |
 nvidia-device-nodes.service  oneshot: nvidia-smi -L (nvidia0, nvidiactl)
         |                             nvidia-modprobe -c0 -u (nvidia-uvm, nvidia-uvm-tools)
-        |                    fails if any of the four nodes is missing
+        |                    fails if nvidia0, nvidiactl or nvidia-uvm is missing
         +--> nvidia-persistenced.service  (drop-in: Wants/After the node unit)
         +--> pve-guests.service           (starts GPU containers)
 ```
 
 `nvidia` also loads through the driver packages' `nvidia-drm` entry in `/etc/modules-load.d/nvidia.conf`, an alternative the packages own; `nvidia_uvm` has nothing else loading it at boot. Nodes are created with the driver's default mode, 0666; each container sets its own mode through its `devN` entries.
 
-If the boot kernel has no built module, `nvidia-device-nodes` and `nvidia-persistenced` fail, nothing retries them, and GPU containers do not start. Recover by fixing the module and converging PVE: the role starts both units after its `modprobe` task. To check the chain:
+If the boot kernel has no built module, `nvidia-device-nodes` and `nvidia-persistenced` fail, nothing retries them, and GPU containers do not start. Recover by fixing the module and converging PVE: the role starts both units after its `modprobe` task. The converge does not restart the containers `pve-guests` failed to start; start each one again, for example `./run/pve-ssh pct start 204`. To check the chain:
 
 ```bash
 ./run/pve-ssh 'systemctl --no-pager status nvidia-device-nodes nvidia-persistenced; nvidia-smi -q | grep -E "Persistence Mode|Performance State"'
