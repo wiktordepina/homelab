@@ -79,10 +79,14 @@
 
 # Installed before nvidia-tesla-535-driver, which accepts it as its kernel
 # module; installing the driver first would pull trixie's DKMS build and
-# fail on the 7.0 kernel.
+# fail on the 7.0 kernel. apt-get rather than the apt module's `deb`: the
+# module's check ignores that this package's Provides satisfies the
+# driver's alternative dependency on trixie's exact DKMS version, and
+# refuses the install as breaking it.
 - name: Install the DKMS package (host)
-  ansible.builtin.apt:
-    deb: /var/cache/gpu_drivers/{{ gpu_drivers_dkms_url | basename }}
+  ansible.builtin.command:  # noqa: command-instead-of-module
+    cmd: apt-get install -y /var/cache/gpu_drivers/{{ gpu_drivers_dkms_url | basename }}
+  changed_when: true
   when:
     - gpu_drivers_install_kernel_module
     - gpu_drivers_dkms_current.rc | default(1) != 0
