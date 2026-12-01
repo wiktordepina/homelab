@@ -23,6 +23,21 @@ Two conventions are worth knowing:
 - The container's address is given with its CIDR mask. The mask reflects the homelab subnet, not a per-container choice; it should match what every other container uses.
 - The unprivileged default is the right answer unless a specific feature requires otherwise. GPU passthrough is the usual reason to flip it.
 
+## MAC address
+
+The optional `hwaddr` field fixes the MAC address of `eth0`. A container must keep its MAC when it is rebuilt: the upstream router caches the mapping from the container's address to its MAC, and until that entry expires, routed traffic to a rebuilt container with a new MAC goes nowhere, including the runner's own converge.
+
+When `hwaddr` is set, the container uses it. When it is omitted, the MAC is derived from the VMID: the locally administered prefix `02:00:00` followed by the VMID, zero-padded to six decimal digits and split into pairs, so `204` becomes `02:00:00:00:02:04`. The derivation needs no input from anyone and keeps the VMID readable in the address. The locally administered prefix cannot collide with the MACs Proxmox generates itself.
+
+Containers created before the field existed have random Proxmox-generated MACs, and pin them explicitly so that adopting the field changes nothing. A new container leaves the field out.
+
+Two format rules apply, and the provisioning step rejects a value that breaks either:
+
+- Upper case only. Proxmox stores MACs in upper case, so a lower-case value would show as a change on every plan.
+- Double-quoted in the YAML. The toolbox reads YAML 1.1, where an unquoted MAC made only of digits loads as a number.
+
+Extra network interfaces take the same `hwaddr` field with the same rules, but have no derived default: an extra interface without one gets a random MAC at creation.
+
 ## Mount points
 
 Mount points expose host directories inside the container. Each mount point declares an index, a host-side source, a container-side target, and a size. Indexes are small integers used by Proxmox to slot the mounts; the convention in this repository is to start at one. The size field caps how much the container can write — useful for shared pool storage, less relevant for read-mostly mounts.

@@ -78,6 +78,24 @@ variable "unprivileged" {
 
 variable "vmid" {
   type = number
+
+  validation {
+    condition     = var.vmid > 0 && var.vmid < 1000000
+    error_message = "vmid must be between 1 and 999999, the range the derived MAC can encode."
+  }
+}
+
+# A rebuilt container must keep its MAC, or the router's stale ARP entry
+# blackholes routed traffic to it. Upper case only: PVE stores MACs that way,
+# so a lower-case value would plan a change on every run.
+variable "hwaddr" {
+  type    = string
+  default = null
+
+  validation {
+    condition     = var.hwaddr == null || can(regex("^([0-9A-F]{2}:){5}[0-9A-F]{2}$", var.hwaddr))
+    error_message = "hwaddr must be an upper-case MAC address, e.g. \"BC:24:11:DF:74:70\"."
+  }
 }
 
 variable "ostemplate" {
@@ -101,6 +119,14 @@ variable "extra_networks" {
     tag    = optional(number)
     ip     = optional(string, "manual")
     gw     = optional(string)
+    hwaddr = optional(string)
   }))
   default = []
+
+  validation {
+    condition = alltrue([
+      for n in var.extra_networks : n.hwaddr == null || can(regex("^([0-9A-F]{2}:){5}[0-9A-F]{2}$", n.hwaddr))
+    ])
+    error_message = "Each extra_networks hwaddr must be an upper-case MAC address, e.g. \"BC:24:11:DF:74:70\"."
+  }
 }

@@ -48,11 +48,11 @@ yaml="${REPO_ROOT}/config/lxc/${vmid}.yaml"
 [[ -f "${yaml}" ]] || die "no config at config/lxc/${vmid}.yaml"
 command -v yq >/dev/null || die "yq not found in PATH"
 
-# Unset fields fall back to the same defaults as terraform/lxc/variables.tf,
+# Unset fields fall back to the same defaults as terraform/lxc,
 # so a runner's YAML reads the same way as any other container's. Fields this
 # script does not apply are refused rather than silently dropped.
 SUPPORTED_FIELDS=(vmid hostname ip_address nameserver gateway cpu_core_count memory swap
-  start_on_boot rootfs_size storage network_bridge ostemplate)
+  start_on_boot rootfs_size storage network_bridge ostemplate hwaddr)
 unsupported="$(yq -r '.terraform | keys[]' "${yaml}" \
   | grep -vxF -f <(printf '%s\n' "${SUPPORTED_FIELDS[@]}") | paste -sd, - || true)"
 [[ -z "${unsupported}" ]] || die "config/lxc/${vmid}.yaml sets fields the bootstrap does not apply: ${unsupported}"
@@ -72,6 +72,12 @@ create_container() {
   ostemplate="$(tf ostemplate '')"
   [[ -n "${ostemplate}" ]] || die "config/lxc/${vmid}.yaml must pin terraform.ostemplate"
   template_file="${ostemplate#*:vztmpl/}"
+
+  # Same derivation as terraform/lxc's derived_hwaddr local: keep the two in step.
+  local padded hwaddr
+  printf -v padded '%06d' "${vmid}"
+  hwaddr="$(tf hwaddr "02:00:00:${padded:0:2}:${padded:2:2}:${padded:4:2}")"
+  [[ "${hwaddr}" =~ ^([0-9A-F]{2}:){5}[0-9A-F]{2}$ ]] || die "hwaddr must be an upper-case MAC address, e.g. \"BC:24:11:DF:74:70\""
 
   rootfs_size="$(tf rootfs_size 20G)"
   [[ "${rootfs_size}" =~ ^([0-9]+)G$ ]] || die "rootfs_size must be whole gigabytes, e.g. 20G"
@@ -102,7 +108,7 @@ create_container() {
     --memory '$(tf memory 2048)' \
     --swap '$(tf swap 512)' \
     --rootfs '$(tf storage local-zpool):${BASH_REMATCH[1]}' \
-    --net0 'name=eth0,bridge=$(tf network_bridge vmbr1),ip=${ip},gw=${gateway}' \
+    --net0 'name=eth0,bridge=$(tf network_bridge vmbr1),hwaddr=${hwaddr},ip=${ip},gw=${gateway}' \
     --nameserver '$(tf nameserver 10.20.0.1)' \
     --unprivileged 1 \
     --features nesting=1,keyctl=1 \

@@ -3,6 +3,7 @@ terraform:
   vmid: 207
   hostname: localai
   ip_address: 10.20.1.207/16
+  hwaddr: "BC:24:11:9C:64:4D"
   nameserver: 10.20.0.1
   cpu_core_count: 12
   memory: 12288

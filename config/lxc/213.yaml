@@ -3,6 +3,7 @@ terraform:
   vmid: 213
   hostname: netalertx
   ip_address: 10.20.1.213/16
+  hwaddr: "BC:24:11:3C:C7:CE"
   nameserver: 10.20.0.1
   cpu_core_count: 2
   memory: 2048
@@ -13,12 +14,15 @@ terraform:
     - bridge: vmbr2
       tag: 1
       ip: 192.168.250.213/16
+      hwaddr: "BC:24:11:5F:78:9E"
     - bridge: vmbr2
       tag: 10
       ip: 10.10.250.213/16
+      hwaddr: "BC:24:11:89:49:CB"
     - bridge: vmbr2
       tag: 50
       ip: 10.50.250.213/16
+      hwaddr: "BC:24:11:F4:6F:5E"
 
 pve_extra:
   - mp0: /zpool/netalertx,mp=/mnt/netalertx,backup=0

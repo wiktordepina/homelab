@@ -3,6 +3,7 @@ terraform:
   vmid: 216
   hostname: forge
   ip_address: 10.20.1.216/16
+  hwaddr: "BC:24:11:21:D0:AA"
   nameserver: 10.20.0.1
   cpu_core_count: 2
   memory: 1024

@@ -3,6 +3,7 @@ terraform:
   vmid: 215
   hostname: netbox
   ip_address: 10.20.1.215/16
+  hwaddr: "BC:24:11:AD:87:9D"
   nameserver: 10.20.0.1
   cpu_core_count: 4
   memory: 4096

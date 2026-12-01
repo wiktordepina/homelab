@@ -1,3 +1,11 @@
+locals {
+  # Locally administered, so it cannot collide with the BC:24:11 MACs PVE
+  # generates; the VMID's decimal digits stay readable in the address.
+  # Mirrored in bootstrap/apply-runner.
+  vmid_padded    = format("%06d", var.vmid)
+  derived_hwaddr = format("02:00:00:%s:%s:%s", substr(local.vmid_padded, 0, 2), substr(local.vmid_padded, 2, 2), substr(local.vmid_padded, 4, 2))
+}
+
 resource "proxmox_lxc" "container" {
   target_node     = "pve"
   ostemplate      = var.ostemplate
@@ -27,6 +35,7 @@ resource "proxmox_lxc" "container" {
     bridge = var.network_bridge
     ip     = var.ip_address
     gw     = var.gateway
+    hwaddr = coalesce(var.hwaddr, local.derived_hwaddr)
   }
 
   dynamic "network" {
@@ -37,6 +46,7 @@ resource "proxmox_lxc" "container" {
       tag    = network.value.tag
       ip     = network.value.ip
       gw     = network.value.gw
+      hwaddr = network.value.hwaddr
     }
   }
 

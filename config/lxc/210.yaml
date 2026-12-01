@@ -3,6 +3,7 @@ terraform:
   vmid: 210
   hostname: prometheus
   ip_address: 10.20.1.210/16
+  hwaddr: "BC:24:11:F4:02:E2"
   nameserver: 10.20.0.1
   cpu_core_count: 8
   memory: 6114

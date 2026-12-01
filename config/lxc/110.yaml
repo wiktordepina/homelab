@@ -3,6 +3,7 @@ terraform:
   vmid: 110
   hostname: nginx
   ip_address: 10.20.1.10/16
+  hwaddr: "BC:24:11:12:27:F4"
   nameserver: 10.20.0.1
   cpu_core_count: 4
   memory: 4096

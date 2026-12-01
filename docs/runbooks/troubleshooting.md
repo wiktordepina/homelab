@@ -50,6 +50,14 @@ A configuration apply fails with an SSH or unreachable error.
 
 **Network unreachable.** The runner cannot reach the container's address at all. Confirm the container's network attachment is correct and that the address matches `10.20.1.<vmid>`. The VMID-to-address mapping is rigid; a mismatch here means `config/lxc/<vmid>.yaml` or the actual network configuration has drifted.
 
+**Reachable from the same subnet only.** The container answers hosts on its own subnet, but not the runner, the laptop or PVE, and an apply fails at `Wait until LXC <vmid> is back up`. The container's MAC changed, and the router (OPNsense) still maps its address to the old one until the ARP entry expires. A container keeps its MAC across a rebuild only because `config/lxc/<vmid>.yaml` pins `hwaddr`, so this happens after a deliberate MAC change, a `pct restore` from a dump taken before the MAC was pinned, or a container created without the key. Confirm from a neighbour on the same subnet:
+
+```bash
+./run/host-ssh <neighbour-vmid> 'ping -c2 -W1 10.20.1.<vmid>; ip neigh show 10.20.1.<vmid>'
+```
+
+Replies there but not from the laptop mean the router's entry is stale. Compare the MAC the neighbour reports with the one in `/etc/pve/lxc/<vmid>.conf`, then flush the entry for the address in OPNsense under Interfaces -> Diagnostics -> ARP Table and retry the apply.
+
 ## The runner is offline
 
 GitHub reports the runner as offline; workflows queue but do not start.

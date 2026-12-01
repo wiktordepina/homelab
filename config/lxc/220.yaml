@@ -6,6 +6,7 @@ terraform:
   vmid: 220
   hostname: moebius
   ip_address: 10.20.1.220/16
+  hwaddr: "BC:24:11:10:02:1F"
   nameserver: 10.20.0.1
   cpu_core_count: 1
   memory: 512
