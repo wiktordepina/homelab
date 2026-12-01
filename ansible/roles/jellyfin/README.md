@@ -42,15 +42,16 @@ terraform:
 pve_extra:
   - mp0: /zpool/share/movies,mp=/mnt/movies,backup=0
   - mp1: /zpool/share/shows,mp=/mnt/shows,backup=0
-  # GPU passthrough entries
-  - lxc.cgroup2.devices.allow: c 195:* rwm
-  - lxc.mount.entry: /dev/nvidia0 dev/nvidia0 none bind,optional,create=file
+  # GPU device passthrough: see the gpu_drivers README
 
 ansible:
   roles:
     - base
+    - gpu_drivers
     - jellyfin
 ```
+
+For hardware transcoding, pass the GPU nodes through as the `gpu_drivers` README describes, then select NVIDIA NVENC under Dashboard -> Playback -> Transcoding. The `jellyfin` user reaches the nodes through the `video` group, which the package adds it to.
 
 ## Ports
 

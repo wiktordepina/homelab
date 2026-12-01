@@ -62,7 +62,7 @@ Reach for `extra_networks` only when the container's job genuinely requires mult
 
 The hypervisor extras section is an escape hatch for things that have to be expressed as raw lines in the Proxmox container configuration. The recurring uses are:
 
-- **Hardware exposure** — granting the container access to specific device classes (GPUs, the `tun` device for VPN containers, USB peripherals) by declaring cgroup device permissions and bind mounts of the relevant device files.
+- **Hardware exposure** — granting the container access to specific device classes (GPUs, the `tun` device for VPN containers, USB peripherals) either by passing the device nodes through with Proxmox's device entries, which derive the cgroup permission from the node itself, or by declaring cgroup device permissions and bind mounts of the relevant device files. Prefer device entries for devices with dynamically assigned major numbers, such as the NVIDIA GPU; hard-coded cgroup permissions for those go stale when the numbering changes.
 - **Non-standard mount declarations** — mount entries that need flags the structured mount-points form does not expose, such as opting a mount out of backup.
 
 This section is intentionally lower-level than the rest of the schema. Edits here should be informed by the relevant Proxmox documentation; the homelab does not validate them beyond passing them through.
