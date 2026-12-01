@@ -29,7 +29,7 @@ Refer to `vars/main.yml` for the package URLs.
 ## Dependencies
 
 - `base`
-- `gpu_drivers`, optionally, for hardware transcoding. It only works when the host's NVIDIA module is loaded and the container's userspace drivers are the same package version, which in practice means the same Debian release as the host.
+- `gpu_drivers`, optionally, for hardware transcoding. It only works when the host's NVIDIA module is loaded and the container's userspace drivers are the same upstream driver version, which in practice means the same Debian release as the host. The host's DKMS build may be a newer Debian revision of that version; see the `gpu_drivers` README.
 
 ## Example Usage
 
