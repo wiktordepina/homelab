@@ -1,0 +1,4 @@
+---
+# First snapshot.debian.org timestamp whose sid holds gpu_drivers_dkms_version.
+gpu_drivers_dkms_snapshot: 20261026T082512Z
+gpu_drivers_dkms_version: 535.274.02-3

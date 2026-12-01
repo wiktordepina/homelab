@@ -1,15 +1,12 @@
 ---
 # NVIDIA proprietary driver via Debian's non-free repo, using the Tesla
-# 535 LTSB packages. 535 is NVIDIA's Long-Term Support Branch — the only
-# branch that still supports older GPUs (Pascal P-series, Quadro,
-# GTX 10xx) AND tracks current kernel ABI changes. The standard
-# nvidia-driver package (550.x in trixie/non-free) does not yet build
-# against kernel 6.17; the 590+ branches in NVIDIA's CUDA repo dropped
-# Pascal entirely.
+# 535 LTSB packages. 535 is the newest branch Debian packages that still
+# supports Pascal; 590+ dropped it, and 580 is not packaged.
 #
-# NVML refuses to run unless the LXC's userspace libs are the exact package
-# version of the host's kernel module. In practice that means the LXC runs the
-# same Debian release as the host, and neither side is upgraded alone.
+# The host's kernel module and the LXC's userspace libs must be the same
+# upstream driver version (NVML refuses to run otherwise). The Debian
+# revision may differ: the host takes its DKMS package from sid (below)
+# while the LXC keeps trixie's userspace at the same upstream version.
 
 # The non-free component is required and not enabled in the default
 # Debian LXC template. Drop our own source list rather than editing
@@ -23,27 +20,85 @@
       deb http://deb.debian.org/debian {{ ansible_facts['distribution_release'] }} main contrib non-free non-free-firmware
   register: gpu_drivers_non_free
 
-- name: Refresh apt cache after enabling non-free
+# Trixie's DKMS source does not build against the 7.0 kernel series; the
+# sid build named by gpu_drivers_dkms_version carries the backported fixes,
+# and its dependencies are all satisfied by trixie. A fixed snapshot rather than live sid keeps
+# the exact build installable after sid moves on. Remove this source and
+# the preferences once trixie ships a build that compiles on the running
+# kernel series.
+- name: Add sid snapshot source for the DKMS package (host)
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/nvidia-dkms-sid-snapshot.sources
+    mode: "0644"
+    content: |
+      Types: deb
+      URIs: https://snapshot.debian.org/archive/debian/{{ gpu_drivers_dkms_snapshot }}/
+      Suites: sid
+      Components: non-free
+      Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+      Check-Valid-Until: no
+  register: gpu_drivers_sid_source
+  when: gpu_drivers_install_kernel_module
+
+# Priority 1 keeps every other sid package out; the version pin keeps a
+# manual `apt upgrade` from falling back to trixie's build.
+- name: Pin only the DKMS package from the sid snapshot (host)
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/nvidia-dkms-sid-snapshot
+    mode: "0644"
+    content: |
+      Package: *
+      Pin: origin snapshot.debian.org
+      Pin-Priority: 1
+
+      Package: nvidia-tesla-535-kernel-dkms
+      Pin: version {{ gpu_drivers_dkms_version }}
+      Pin-Priority: 990
+  when: gpu_drivers_install_kernel_module
+
+- name: Refresh apt cache after changing sources
   ansible.builtin.apt:
     update_cache: true
-  when: gpu_drivers_non_free.changed
+  when: gpu_drivers_non_free.changed or gpu_drivers_sid_source.changed
 
-# Host: kernel headers for the running kernel SERIES (e.g. 6.17). Series
-# meta-packages survive point-release upgrades (6.17.13-4 → 6.17.13-7
-# without intervention) but do NOT chase a major bump (6.17 → 7.0) that
-# the driver may not yet support. nvidia-tesla-535-driver pulls the DKMS
-# kernel module package, the userspace stack, and the persistence
-# daemon.
-- name: Install kernel module + userspace (host)
+- name: Gather installed packages (host)
+  ansible.builtin.package_facts:
+  when: gpu_drivers_install_kernel_module
+
+# Headers go in before the DKMS package so dkms builds for every kernel in
+# one pass. The series metapackage only pulls the newest headers, so each
+# installed kernel of the running series gets its own: otherwise a reboot
+# into any other installed kernel of the series finds no module.
+- name: Install kernel headers for the running series (host)
   ansible.builtin.apt:
-    name: "{{ gpu_drivers_host_packages }}"
+    name: "{{ ['proxmox-headers-' ~ gpu_drivers_kernel_series] + gpu_drivers_series_headers }}"
     state: present
   vars:
     gpu_drivers_kernel_series: "{{ ansible_facts['kernel'].split('.')[:2] | join('.') }}"
-    gpu_drivers_host_packages:
-      - "proxmox-headers-{{ gpu_drivers_kernel_series }}"
+    gpu_drivers_series_headers: >-
+      {{ ansible_facts['packages'].keys()
+         | select('match', '^proxmox-kernel-' ~ (gpu_drivers_kernel_series | regex_escape) ~ '\.[0-9]+-[0-9]+-pve(-signed)?$')
+         | map('regex_replace', '^proxmox-kernel-(.*-pve)(-signed)?$', 'proxmox-headers-\1')
+         | list }}
+  when: gpu_drivers_install_kernel_module
+
+# An explicit version: `state: present` alone leaves trixie's installed
+# build in place. nvidia-tesla-535-driver pulls the userspace stack and the
+# persistence daemon, and accepts this DKMS package as its kernel module.
+- name: Install kernel module + userspace (host)
+  ansible.builtin.apt:
+    name:
       - nvidia-tesla-535-driver
-      - nvidia-tesla-535-kernel-dkms
+      - "nvidia-tesla-535-kernel-dkms={{ gpu_drivers_dkms_version }}"
+    state: present
+  when: gpu_drivers_install_kernel_module
+
+- name: Check the module is built for the running kernel (host)
+  ansible.builtin.command:
+    cmd: dkms status -m nvidia-tesla-535 -k {{ ansible_facts['kernel'] }}
+  register: gpu_drivers_dkms_status
+  changed_when: false
+  failed_when: "'installed' not in gpu_drivers_dkms_status.stdout"
   when: gpu_drivers_install_kernel_module
 
 - name: Load nvidia kernel modules
