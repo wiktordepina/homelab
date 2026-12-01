@@ -152,8 +152,8 @@
 
 # LXC: userspace bits sufficient for hardware-accelerated transcoding
 # (Jellyfin's ffmpeg path). encode1 = NVENC, nvcuvid1 = NVDEC, smi for
-# diagnostics. The kernel module is supplied by the host via the
-# bind-mounted /dev/nvidia* device files declared in the container's
+# diagnostics. The kernel module is supplied by the host; the
+# /dev/nvidia* device nodes are passed through by the container's
 # pve_extra section.
 - name: Install userspace driver (LXC)
   ansible.builtin.apt:

@@ -19,7 +19,7 @@ This role runs **inside the LXC that hosts the Docker workload needing GPU acces
 
 ## Requirements
 
-- LXC must be privileged (`unprivileged: false`) and have `/dev/nvidia*` device files bind-mounted from the host (declared in the container's `pve_extra` section).
+- LXC must be privileged (`unprivileged: false`) and have the host's `/dev/nvidia*` device nodes passed through (declared in the container's `pve_extra` section; see the `gpu_drivers` README).
 - `gpu_drivers` role must run before this one — the toolkit depends on the userspace NVIDIA driver libs being present.
 - `docker` role must be installed before this one.
 

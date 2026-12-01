@@ -16,20 +16,13 @@ terraform:
 pve_extra:
   - mp0: /zpool/share/movies,mp=/mnt/movies,backup=0
   - mp1: /zpool/share/shows,mp=/mnt/shows,backup=0
-  - lxc.cgroup2.devices.allow: c 195:* rwm
-  - lxc.cgroup2.devices.allow: c 234:* rwm
-  - lxc.cgroup2.devices.allow: c 238:* rwm
-  - lxc.mount.entry: /dev/nvidia0 dev/nvidia0 none bind,optional,create=file
-  - lxc.mount.entry: /dev/nvidiactl dev/nvidiactl none bind,optional,create=file
-  - lxc.mount.entry: /dev/nvidia-uvm dev/nvidia-uvm none bind,optional,create=file
-  - lxc.mount.entry: /dev/nvidia-uvm-tools dev/nvidia-uvm-tools none bind,optional,create=file
-  - lxc.mount.entry: /dev/nvidia-uvm-tools dev/nvidia-caps/nvidia-cap1 none bind,optional,create=file
-  - lxc.mount.entry: /dev/nvidia-uvm-tools dev/nvidia-caps/nvidia-cap2 none bind,optional,create=file
+  - dev0: /dev/nvidia0,gid=44,mode=0660
+  - dev1: /dev/nvidiactl,gid=44,mode=0660
+  - dev2: /dev/nvidia-uvm,gid=44,mode=0660
+  - dev3: /dev/nvidia-uvm-tools,gid=44,mode=0660
 
 ansible:
   roles:
     - base
-    # gpu_drivers omitted: the PVE host has no NVIDIA module for its running
-    # kernel, so container userspace would have no driver to talk to. Add it
-    # back once `nvidia-smi -L` on PVE lists the GPU.
+    - gpu_drivers
     - jellyfin

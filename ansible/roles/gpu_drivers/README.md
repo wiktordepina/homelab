@@ -7,7 +7,7 @@ NVIDIA proprietary driver installation via Debian's non-free repo, using the Tes
 Installs the NVIDIA driver in one of two modes, auto-selected by host type:
 
 - **Bare metal (PVE host)** — kernel headers for every installed kernel of the running series, the `nvidia-tesla-535-driver` metapackage (pulls userspace + persistence daemon), and `nvidia-tesla-535-kernel-dkms` (the DKMS-built kernel module), a single sid build fetched from snapshot.debian.org (see below). The role fails before `modprobe` if DKMS has not built the module for every installed kernel of the running series.
-- **LXC** — userspace only: `nvidia-tesla-535-smi`, `libnvidia-tesla-535-encode1` (NVENC), `libnvidia-tesla-535-nvcuvid1` (NVDEC). The kernel module is supplied by the host via bind-mounted `/dev/nvidia*` device files declared in the container's `pve_extra` section.
+- **LXC** — userspace only: `nvidia-tesla-535-smi`, `libnvidia-tesla-535-encode1` (NVENC), `libnvidia-tesla-535-nvcuvid1` (NVDEC). The kernel module is supplied by the host; the container gets the `/dev/nvidia*` device nodes passed through via its `pve_extra` section.
 
 Host module and LXC userspace must be the same upstream driver version (535.274.02 today); a mismatch breaks `nvidia-smi`, NVENC, and CUDA workloads. The Debian revision may differ, so the host's sid DKMS build works with trixie userspace in the container.
 
@@ -73,13 +73,10 @@ terraform:
   unprivileged: false  # required for device passthrough
 
 pve_extra:
-  - lxc.cgroup2.devices.allow: c 195:* rwm
-  - lxc.cgroup2.devices.allow: c 234:* rwm
-  - lxc.cgroup2.devices.allow: c 238:* rwm
-  - lxc.mount.entry: /dev/nvidia0 dev/nvidia0 none bind,optional,create=file
-  - lxc.mount.entry: /dev/nvidiactl dev/nvidiactl none bind,optional,create=file
-  - lxc.mount.entry: /dev/nvidia-uvm dev/nvidia-uvm none bind,optional,create=file
-  - lxc.mount.entry: /dev/nvidia-uvm-tools dev/nvidia-uvm-tools none bind,optional,create=file
+  - dev0: /dev/nvidia0,gid=44,mode=0660
+  - dev1: /dev/nvidiactl,gid=44,mode=0660
+  - dev2: /dev/nvidia-uvm,gid=44,mode=0660
+  - dev3: /dev/nvidia-uvm-tools,gid=44,mode=0660
 
 ansible:
   roles:
@@ -87,6 +84,24 @@ ansible:
     - gpu_drivers
     - jellyfin
 ```
+
+### Device passthrough
+
+Use PVE's `devN` entries, not raw `lxc.cgroup2.devices.allow` + `lxc.mount.entry` lines:
+
+- PVE grants the cgroup permission from the node's actual major:minor when the container starts. `nvidia-uvm` and `nvidia-caps` get dynamic majors, which change between driver and kernel versions, so hard-coded allow lines go stale silently.
+- PVE creates the nodes `0660 root:root` unless the entry says otherwise; the host node's mode does not carry over. `gid=44` (`video`) lets a service user in that group, such as `jellyfin`, open them.
+- A node missing on the host makes the container fail to start, rather than starting with an empty placeholder file as an `optional` bind mount does. The host must have created the nodes before PVE starts the container at boot.
+
+`nvidia-caps` is only needed for MIG, which these GPUs do not support.
+
+Check inside the container:
+
+```bash
+./run/host-ssh <vmid> 'ls -l /dev/nvidia*; nvidia-smi -L'
+```
+
+Expect `crw-rw---- 1 root video` for each node and the GPU listed.
 
 ## Notes
 
