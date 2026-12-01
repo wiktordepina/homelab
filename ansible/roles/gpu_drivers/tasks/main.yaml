@@ -41,14 +41,6 @@
           | list + [ansible_facts['kernel']]) | unique }}
   when: gpu_drivers_install_kernel_module
 
-# Headers go in before the DKMS package so dkms builds for every kernel
-# when the package is installed.
-- name: Install kernel headers for the running series (host)
-  ansible.builtin.apt:
-    name: "{{ ['proxmox-headers-' ~ gpu_drivers_kernel_series] + gpu_drivers_series_kernels | map('regex_replace', '^', 'proxmox-headers-') | list }}"
-    state: present
-  when: gpu_drivers_install_kernel_module
-
 - name: Create the DKMS package cache directory (host)
   ansible.builtin.file:
     path: /var/cache/gpu_drivers
@@ -99,6 +91,40 @@
   ansible.builtin.apt:
     name: nvidia-tesla-535-driver
     state: present
+  when: gpu_drivers_install_kernel_module
+
+# A kernel whose dkms hook failed (a build against an older DKMS source)
+# stays half-configured until this runs again with a source that builds.
+- name: Finish configuring packages left pending (host)
+  ansible.builtin.command:
+    cmd: dpkg --configure --pending
+  register: gpu_drivers_dpkg_pending
+  changed_when: gpu_drivers_dpkg_pending.stdout | length > 0
+  when: gpu_drivers_install_kernel_module
+
+# After the DKMS package: the series metapackage can pull a newer kernel,
+# whose postinst runs dkms against whatever source is installed at the time.
+- name: Install kernel headers for the running series (host)
+  ansible.builtin.apt:
+    name: "{{ ['proxmox-headers-' ~ gpu_drivers_kernel_series] + gpu_drivers_series_kernels | map('regex_replace', '^', 'proxmox-headers-') | list }}"
+    state: present
+  when: gpu_drivers_install_kernel_module
+
+# Installing headers alone triggers no dkms build, so kernels whose headers
+# arrived after the DKMS package get their module here.
+- name: Build the module for series kernels that lack it (host)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      if dkms status -m nvidia-tesla-535 -k {{ item }} | grep -q ': installed'; then
+        echo present
+      else
+        dkms autoinstall -k {{ item }}
+      fi
+    executable: /bin/bash
+  loop: "{{ gpu_drivers_series_kernels }}"
+  register: gpu_drivers_dkms_build
+  changed_when: gpu_drivers_dkms_build.stdout != 'present'
   when: gpu_drivers_install_kernel_module
 
 - name: Check the module is built for every kernel of the running series (host)
