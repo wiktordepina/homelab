@@ -6,10 +6,37 @@ NVIDIA proprietary driver installation via Debian's non-free repo, using the Tes
 
 Installs the NVIDIA driver in one of two modes, auto-selected by host type:
 
-- **Bare metal (PVE host)** — kernel headers for every installed kernel of the running series, the `nvidia-tesla-535-driver` metapackage (pulls userspace + persistence daemon), and `nvidia-tesla-535-kernel-dkms` (the DKMS-built kernel module), a single sid build fetched from snapshot.debian.org (see below). The role fails before `modprobe` if DKMS has not built the module for every installed kernel of the running series.
+- **Bare metal (PVE host)** — kernel headers for every installed kernel of the running series, the `nvidia-tesla-535-driver` metapackage (pulls userspace + persistence daemon), and `nvidia-tesla-535-kernel-dkms` (the DKMS-built kernel module), a single sid build fetched from snapshot.debian.org (see below). The role fails before `modprobe` if DKMS has not built the module for every installed kernel of the running series. It then sets up the boot chain that creates the device nodes (see *Boot chain on the host*).
 - **LXC** — userspace only: `nvidia-tesla-535-smi`, `libnvidia-tesla-535-encode1` (NVENC), `libnvidia-tesla-535-nvcuvid1` (NVDEC). The kernel module is supplied by the host; the container gets the `/dev/nvidia*` device nodes passed through via its `pve_extra` section.
 
 Host module and LXC userspace must be the same upstream driver version (535.274.02 today); a mismatch breaks `nvidia-smi`, NVENC, and CUDA workloads. The Debian revision may differ, so the host's sid DKMS build works with trixie userspace in the container.
+
+## Boot chain on the host
+
+The NVIDIA module does not create its own device nodes, and `devN` passthrough refuses to start a container whose node is missing. On the host the role sets up this chain:
+
+```
+systemd-modules-load         /etc/modules-load.d/gpu_drivers.conf: nvidia, nvidia_uvm
+        |
+nvidia-device-nodes.service  oneshot: nvidia-smi -L (nvidia0, nvidiactl)
+        |                             nvidia-modprobe -c0 -u (nvidia-uvm, nvidia-uvm-tools)
+        |                    fails if any of the four nodes is missing
+        +--> nvidia-persistenced.service  (drop-in: Wants/After the node unit)
+        +--> pve-guests.service           (starts GPU containers)
+```
+
+`nvidia` also loads through the driver packages' `nvidia-drm` entry in `/etc/modules-load.d/nvidia.conf`, an alternative the packages own; `nvidia_uvm` has nothing else loading it at boot. Nodes are created with the driver's default mode, 0666; each container sets its own mode through its `devN` entries.
+
+If the boot kernel has no built module, `nvidia-device-nodes` and `nvidia-persistenced` fail, nothing retries them, and GPU containers do not start. Recover by fixing the module and converging PVE: the role starts both units after its `modprobe` task. To check the chain:
+
+```bash
+./run/pve-ssh 'systemctl --no-pager status nvidia-device-nodes nvidia-persistenced; nvidia-smi -q | grep -E "Persistence Mode|Performance State"'
+./run/pve-ssh 'journalctl -b --no-pager -o short-monotonic -u nvidia-device-nodes -u pve-guests | head'
+```
+
+A healthy idle GPU shows persistence mode Enabled and state P8. Without the persistence daemon it stays in P0 at about 20 W with the fan near full.
+
+If the module is reloaded while the host runs, recreate the nodes with `./run/pve-ssh systemctl restart nvidia-device-nodes`; a converge does this when its `modprobe` task loads a module.
 
 ## Why Tesla 535 specifically
 
@@ -90,7 +117,7 @@ Use PVE's `devN` entries, not raw `lxc.cgroup2.devices.allow` + `lxc.mount.entry
 
 - PVE grants the cgroup permission from the node's actual major:minor when the container starts. `nvidia-uvm` and `nvidia-caps` get dynamic majors, which change between driver and kernel versions, so hard-coded allow lines go stale silently.
 - PVE creates the nodes `0660 root:root` unless the entry says otherwise; the host node's mode does not carry over. `gid=44` (`video`) lets a service user in that group, such as `jellyfin`, open them.
-- A node missing on the host makes the container fail to start, rather than starting with an empty placeholder file as an `optional` bind mount does. The host must have created the nodes before PVE starts the container at boot. On PVE that relies on `nvidia` and `nvidia_uvm` in `/etc/modules` and a udev rule in `/etc/udev/rules.d/70-nvidia.rules` that runs `nvidia-modprobe -c0 -u` to create `/dev/nvidia-uvm`; this role manages neither.
+- A node missing on the host makes the container fail to start, rather than starting with an empty placeholder file as an `optional` bind mount does. The host must have created the nodes before PVE starts the container at boot; see *Boot chain on the host*.
 
 `nvidia-caps` is only needed for MIG, which these GPUs do not support, and `nvidia-uvm-tools` only for profiling; NVENC and NVDEC need neither.
 

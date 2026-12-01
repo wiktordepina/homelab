@@ -148,6 +148,74 @@
     - nvidia
     - nvidia_uvm
     - nvidia_modeset
+  notify: Recreate NVIDIA device nodes
+  when: gpu_drivers_install_kernel_module
+
+# nvidia also loads through the packages' nvidia-drm alternative; nvidia_uvm
+# has nothing else loading it at boot.
+- name: Load nvidia and nvidia_uvm at boot (host)
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/gpu_drivers.conf
+    mode: "0644"
+    content: |
+      nvidia
+      nvidia_uvm
+  when: gpu_drivers_install_kernel_module
+
+- name: Remove hand-added nvidia lines from /etc/modules (host)
+  ansible.builtin.lineinfile:
+    path: /etc/modules
+    regexp: '^nvidia(_uvm)?\s*$'
+    state: absent
+  when: gpu_drivers_install_kernel_module
+
+# nvidia-device-nodes.service creates the nodes; a udev rule doing the same
+# has no ordering against pve-guests.
+- name: Remove the hand-made NVIDIA udev rule (host)
+  ansible.builtin.file:
+    path: /etc/udev/rules.d/70-nvidia.rules
+    state: absent
+  notify: Reload udev rules
+  when: gpu_drivers_install_kernel_module
+
+- name: Install the device node unit (host)
+  ansible.builtin.copy:
+    src: nvidia-device-nodes.service
+    dest: /etc/systemd/system/nvidia-device-nodes.service
+    mode: "0644"
+  register: gpu_drivers_nodes_unit
+  when: gpu_drivers_install_kernel_module
+
+- name: Create the nvidia-persistenced drop-in directory (host)
+  ansible.builtin.file:
+    path: /etc/systemd/system/nvidia-persistenced.service.d
+    state: directory
+    mode: "0755"
+  when: gpu_drivers_install_kernel_module
+
+- name: Order nvidia-persistenced after the device nodes (host)
+  ansible.builtin.copy:
+    src: nvidia-persistenced-device-nodes.conf
+    dest: /etc/systemd/system/nvidia-persistenced.service.d/device-nodes.conf
+    mode: "0644"
+  register: gpu_drivers_persistenced_dropin
+  when: gpu_drivers_install_kernel_module
+
+# Started after the modprobe task, so a converge also recovers a boot whose
+# kernel had no module: both units fail then and nothing retries them.
+- name: Enable and start the device node unit (host)
+  ansible.builtin.systemd_service:
+    name: nvidia-device-nodes.service
+    enabled: true
+    state: started
+    daemon_reload: "{{ gpu_drivers_nodes_unit is changed or gpu_drivers_persistenced_dropin is changed }}"
+  when: gpu_drivers_install_kernel_module
+
+- name: Enable and start nvidia-persistenced (host)
+  ansible.builtin.systemd_service:
+    name: nvidia-persistenced.service
+    enabled: true
+    state: started
   when: gpu_drivers_install_kernel_module
 
 # LXC: userspace bits sufficient for hardware-accelerated transcoding

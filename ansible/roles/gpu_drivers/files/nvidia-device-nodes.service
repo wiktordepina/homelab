@@ -1,0 +1,22 @@
+[Unit]
+Description=Create NVIDIA device nodes for GPU containers
+After=systemd-modules-load.service
+Before=nvidia-persistenced.service pve-guests.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# The nvidia module does not create its own device nodes. nvidia-smi makes
+# nvidia0 and nvidiactl through the setuid nvidia-modprobe; -u makes only
+# the UVM pair, so both commands are needed.
+ExecStart=/usr/bin/nvidia-smi -L
+ExecStart=/usr/bin/nvidia-modprobe -c0 -u
+# devN passthrough refuses to start a container whose node is missing, so
+# fail here, where the cause is visible, instead.
+ExecStartPost=/usr/bin/test -c /dev/nvidia0
+ExecStartPost=/usr/bin/test -c /dev/nvidiactl
+ExecStartPost=/usr/bin/test -c /dev/nvidia-uvm
+ExecStartPost=/usr/bin/test -c /dev/nvidia-uvm-tools
+
+[Install]
+WantedBy=multi-user.target pve-guests.service

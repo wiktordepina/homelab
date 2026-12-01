@@ -1,0 +1,12 @@
+---
+# A module reload can give nvidia-uvm a new dynamic major, leaving stale
+# nodes; the oneshot stays active and would not run again on its own.
+- name: Recreate NVIDIA device nodes
+  ansible.builtin.systemd_service:
+    name: nvidia-device-nodes.service
+    state: restarted
+
+- name: Reload udev rules
+  ansible.builtin.command:
+    cmd: udevadm control --reload
+  changed_when: true
