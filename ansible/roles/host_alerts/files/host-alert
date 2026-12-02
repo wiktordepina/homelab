@@ -2,6 +2,7 @@
 # Posts a high-priority message to the homelab alert topic on ntfy.
 #   host-alert <title> <message>
 #   host-alert --unit <unit>     alert that <unit> failed, with its journal
+# HOST_ALERT_PRIORITY sets the ntfy priority (default: high).
 # A failing post is retried for up to ten minutes: at boot, ntfy is itself a
 # guest that starts after the units most worth watching.
 set -euo pipefail
@@ -24,13 +25,20 @@ else
 fi
 
 # ntfy has no attachment cache here, so it refuses a body over its message
-# limit instead of attaching it.
-message="$(head -c 3000 <<<"${message}")"
+# limit instead of attaching it. It also treats a body that is not valid UTF-8
+# as an attachment, so drop any character the byte cut splits. iconv exits
+# non-zero when it drops one, which is the expected case here.
+message="$(head -c 3000 <<<"${message}" | iconv -f UTF-8 -t UTF-8 -c 2>/dev/null || true)"
 
 # shellcheck source=/dev/null
 creds="$(source "${HOST_ALERT_NTFY_CREDS_FILE}" && echo "${NTFY_CREDS}")"
+creds="${creds//\\/\\\\}"
+creds="${creds//\"/\\\"}"
 
-curl -fsS -o /dev/null -u "${creds}" \
+# Credentials go in a curl config on stdin, not argv, so they stay out of ps.
+curl -fsS -o /dev/null -K - \
   --connect-timeout 5 --retry 60 --retry-delay 10 --retry-all-errors --retry-max-time 600 \
-  -H "Title: $(hostname -s): ${title}" -H 'Tags: warning,rotating_light' -H 'Priority: high' \
-  --data-binary "${message}" "${HOST_ALERT_NTFY_URL}/${HOST_ALERT_NTFY_TOPIC}"
+  -H "Title: $(hostname -s): ${title}" -H 'Tags: warning,rotating_light' \
+  -H "Priority: ${HOST_ALERT_PRIORITY:-high}" \
+  --data-binary "${message}" "${HOST_ALERT_NTFY_URL}/${HOST_ALERT_NTFY_TOPIC}" \
+  <<<"user = \"${creds}\""

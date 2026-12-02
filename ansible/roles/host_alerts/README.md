@@ -6,11 +6,11 @@ Sends an ntfy alert when a watched systemd unit on the host fails, and gives oth
 
 Runs on the PVE host. It installs:
 
-- `/usr/local/sbin/host-alert`, which posts a high-priority message to the `homelab-alerts` ntfy topic, prefixing the title with the short hostname. It posts straight at the ntfy container rather than through DNS and the reverse proxy, the same way `backup_pull` does.
+- `/usr/local/sbin/host-alert`, which posts a message (high priority by default) to the `homelab-alerts` ntfy topic, prefixing the title with the short hostname. It posts straight at the ntfy container rather than through DNS and the reverse proxy, the same way `backup_pull` does.
   - `host-alert <title> <message>` sends the given text.
   - `host-alert --unit <unit>` reports that `<unit>` failed, with its last 10 journal lines from this boot.
 
-  Bodies are cut to 3000 bytes, because ntfy has no attachment cache here and refuses longer messages. A failing post is retried for up to ten minutes.
+  The priority is `high` unless `HOST_ALERT_PRIORITY` sets another ntfy priority, such as `default`. Bodies are cut to 3000 bytes of valid UTF-8, because ntfy has no attachment cache here and refuses longer or non-UTF-8 bodies. The credentials reach curl as a config on stdin, so they never appear in the process list. A failing post is retried for up to ten minutes.
 - `host-alert@.service`, a template that runs `host-alert --unit %i`. It wants and orders after `network-online.target`, and requires `/zpool/secrets` to be mounted for the credentials.
 - A drop-in `/etc/systemd/system/<unit>.d/host-alert.conf` with `OnFailure=host-alert@%n.service` for each unit in `host_alerts_units`. Drop-ins for units removed from the list are deleted. systemd is reloaded before the role ends, so roles that run later start their units with the alert in place.
 
@@ -29,7 +29,7 @@ A boot where the same root cause fails several watched units sends one alert per
 
 ## Dependencies
 
-None. It is used by `gpu_drivers` on the host, which must run after this role.
+None. It is used by `gpu_drivers` on the host, which must run after this role and fails its converge if `host-alert` is missing.
 
 ## Example usage
 
