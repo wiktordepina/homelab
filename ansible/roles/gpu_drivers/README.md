@@ -94,6 +94,12 @@ Installing a different DKMS build rebuilds the `nvidia-tesla-535/535.274.02` mod
 ./run/pve-ssh apt-get install -y --allow-downgrades nvidia-tesla-535-kernel-dkms=535.274.02-1~deb13u1
 ```
 
+## Helper packages on other versions
+
+On the host, several `nvidia-*` packages carry versions from other driver branches: `nvidia-persistenced`, `nvidia-modprobe`, `nvidia-egl-common`, `nvidia-vulkan-common`, `nvidia-suspend-common`, `nvidia-support`, `nvidia-kernel-common` and `nvidia-installer-cleanup`. They are not leftovers. Debian builds them from their own source packages, versioned independently of the driver branch, and the `tesla-535` packages depend on or recommend each of them at whatever version trixie ships. `nvidia-persistenced` shows as manually installed because this role installs it.
+
+Leftovers from older stacks show as `rc` or `ic` in `dpkg -l '*nvidia*'` (configuration only), or as files in `/etc/modprobe.d/` that `dpkg -S` cannot attribute. Purge the former; check the latter against the package-owned files before removing them, and run `update-initramfs -u -k all` afterwards, since the initramfs carries a copy of `/etc/modprobe.d/`.
+
 ## Variables
 
 - `gpu_drivers_install_kernel_module` — whether to install the kernel module and headers. Defaults to `true` on bare metal, `false` inside an LXC. Override only when you need to force one mode.
