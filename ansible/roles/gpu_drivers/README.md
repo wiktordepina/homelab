@@ -44,7 +44,7 @@ Two alerts cover a missing module. Both post through `host-alert`, from the `hos
 
 - **At boot:** `config/pve/playbook.yaml` lists `nvidia-device-nodes.service` and `nvidia-persistenced.service` in `host_alerts_units`, so each sends an alert when it fails. A missing module fails both, giving two alerts.
 - **Before the reboot:** `/etc/apt/apt.conf.d/80gpu-drivers-module-check` runs `/usr/local/sbin/gpu-drivers-module-check` after every dpkg transaction.
-  - It alerts for each installed kernel (`/boot/vmlinuz-*-pve`) that DKMS has no installed module for, and says when that kernel is the newest one, which GRUB boots next.
+  - It alerts for each installed kernel (`/boot/vmlinuz-*-pve`) that DKMS has no installed module for. The newest kernel, which GRUB boots next, alerts at high priority and is named as such. Fallback kernels alert at default priority, so they don't drown it out.
   - The alert starts as a transient unit, so apt neither waits for ntfy nor fails because of the check.
   - It repeats on every apt run until the module is built.
   - The converge runs the same check once more, which covers kernels outside the running series.
@@ -101,7 +101,7 @@ Installing a different DKMS build rebuilds the `nvidia-tesla-535/535.274.02` mod
 ## Dependencies
 
 - `base`
-- `host_alerts`, on the host only: it provides `host-alert`, which the module check uses. List it before this role.
+- `host_alerts`, on the host only: it provides `host-alert`, which the module check uses. List it before this role; the converge fails if `host-alert` is missing.
 
 ## Example usage
 

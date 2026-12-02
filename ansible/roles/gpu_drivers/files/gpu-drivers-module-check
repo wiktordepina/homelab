@@ -25,10 +25,16 @@ for kernel in "${kernels[@]}"; do
   if dkms status -m nvidia-tesla-535 -k "${kernel}" 2>/dev/null | grep -q ': installed'; then
     continue
   fi
+  # A fallback kernel only matters if chosen by hand at boot, so it must not
+  # drown out the one that boots next.
   next=''
-  [[ "${kernel}" == "${newest}" ]] && next=' It is the newest kernel, which GRUB boots next.'
+  priority=default
+  if [[ "${kernel}" == "${newest}" ]]; then
+    next=' It is the newest kernel, which GRUB boots next.'
+    priority=high
+  fi
   echo "gpu-drivers-module-check: no nvidia-tesla-535 module for ${kernel}" >&2
-  systemd-run --no-block --quiet --collect /usr/local/sbin/host-alert \
+  systemd-run --no-block --quiet --collect -E HOST_ALERT_PRIORITY="${priority}" /usr/local/sbin/host-alert \
     "No NVIDIA module for ${kernel}" \
     "DKMS has no installed nvidia-tesla-535 module for kernel ${kernel}, so a boot into it brings up no GPU and no GPU containers.${next} Converge PVE, or run: dkms autoinstall -k ${kernel}" \
     || echo "gpu-drivers-module-check: could not start the alert" >&2

@@ -148,8 +148,20 @@
   failed_when: "'installed' not in gpu_drivers_dkms_status.stdout"
   when: gpu_drivers_install_kernel_module
 
-# The check alerts through host-alert, so host_alerts must run before this
-# role on the host.
+# The check alerts through a transient unit, so without host-alert its alerts
+# would fail where nothing reports them.
+- name: Check host-alert is installed (host)
+  ansible.builtin.stat:
+    path: /usr/local/sbin/host-alert
+  register: gpu_drivers_host_alert
+  when: gpu_drivers_install_kernel_module
+
+- name: Require host_alerts to run before this role (host)
+  ansible.builtin.assert:
+    that: gpu_drivers_host_alert.stat.executable | default(false)
+    fail_msg: /usr/local/sbin/host-alert is missing. List the host_alerts role before gpu_drivers.
+  when: gpu_drivers_install_kernel_module
+
 - name: Install the module check (host)
   ansible.builtin.copy:
     src: gpu-drivers-module-check
