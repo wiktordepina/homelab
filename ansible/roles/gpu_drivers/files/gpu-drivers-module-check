@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Alerts for each installed kernel that has no built nvidia-tesla-535 module:
+# a boot into it brings up no GPU, and the GPU containers do not start.
+#   gpu-drivers-module-check [<kernel>...]   default: every /boot/vmlinuz-*-pve
+# Runs after every dpkg transaction, so it never fails and never waits on ntfy.
+set -uo pipefail
+
+# gpu_drivers sets this while its converge installs headers ahead of building
+# the module for them, which this check would otherwise report.
+[[ "${GPU_DRIVERS_SKIP_MODULE_CHECK:-}" == 1 ]] && exit 0
+command -v dkms > /dev/null || exit 0
+
+installed="$(find /boot -maxdepth 1 -name 'vmlinuz-*-pve' -printf '%f\n' | sed 's/^vmlinuz-//' | sort -V)"
+# GRUB_DEFAULT=0 boots the newest kernel.
+newest="$(tail -n 1 <<<"${installed}")"
+
+if (( $# )); then
+  kernels=("$@")
+else
+  mapfile -t kernels <<<"${installed}"
+fi
+
+for kernel in "${kernels[@]}"; do
+  [[ -n "${kernel}" ]] || continue
+  if dkms status -m nvidia-tesla-535 -k "${kernel}" 2>/dev/null | grep -q ': installed'; then
+    continue
+  fi
+  next=''
+  [[ "${kernel}" == "${newest}" ]] && next=' It is the newest kernel, which GRUB boots next.'
+  echo "gpu-drivers-module-check: no nvidia-tesla-535 module for ${kernel}" >&2
+  systemd-run --no-block --quiet --collect /usr/local/sbin/host-alert \
+    "No NVIDIA module for ${kernel}" \
+    "DKMS has no installed nvidia-tesla-535 module for kernel ${kernel}, so a boot into it brings up no GPU and no GPU containers.${next} Converge PVE, or run: dkms autoinstall -k ${kernel}" \
+    || echo "gpu-drivers-module-check: could not start the alert" >&2
+done
+exit 0

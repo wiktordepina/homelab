@@ -1,0 +1,1 @@
+DPkg::Post-Invoke { "[ ! -x /usr/local/sbin/gpu-drivers-module-check ] || /usr/local/sbin/gpu-drivers-module-check || true"; };
