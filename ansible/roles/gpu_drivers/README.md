@@ -158,5 +158,5 @@ Expect `crw-rw---- 1 root video` for each node and the GPU listed.
 ## Notes
 
 - The role tracks the running kernel by *series* (`7.0`): it installs the series headers metapackage and the exact headers for each installed kernel of that series, so DKMS builds for whichever one boots next. Series jumps (e.g. 7.0 → 7.2) are not pulled; when PVE boots a new series, converge again and check the module builds against it.
-- Exact-version headers are installed explicitly, so apt never autoremoves them; prune them along with old kernels.
+- Exact-version headers are installed explicitly, so apt never autoremoves them; prune them along with old kernels, following the [prune runbook](../../../docs/runbooks/prune-pve-kernels.md).
 - `nvidia-container-toolkit` (separate role) is only needed inside LXCs that run Docker workloads with GPU access. It is not used by Jellyfin (native install).
