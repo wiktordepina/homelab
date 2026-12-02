@@ -1,0 +1,66 @@
+---
+- name: Validate watched units
+  ansible.builtin.assert:
+    that:
+      - item is match('^[^@/]+\.(service|socket|timer|path|mount)$')
+    fail_msg: Each of host_alerts_units must be a full unit name without '@', such as nvidia-device-nodes.service.
+  loop: "{{ host_alerts_units }}"
+
+- name: Install host-alert
+  ansible.builtin.copy:
+    src: host-alert
+    dest: /usr/local/sbin/host-alert
+    mode: '0755'
+
+- name: Write host-alert config
+  ansible.builtin.template:
+    src: host-alert.env.j2
+    dest: /etc/host-alert.env
+    mode: '0644'
+
+- name: Install the alert unit template
+  ansible.builtin.copy:
+    src: host-alert@.service
+    dest: /etc/systemd/system/host-alert@.service
+    mode: '0644'
+  notify: Reload systemd
+
+- name: Create drop-in directories for watched units
+  ansible.builtin.file:
+    path: /etc/systemd/system/{{ item }}.d
+    state: directory
+    mode: '0755'
+  loop: "{{ host_alerts_units }}"
+
+- name: Alert when a watched unit fails
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/{{ item }}.d/host-alert.conf
+    mode: '0644'
+    content: |
+      [Unit]
+      OnFailure=host-alert@%n.service
+  loop: "{{ host_alerts_units }}"
+  notify: Reload systemd
+
+- name: Find drop-ins for units no longer watched
+  ansible.builtin.find:
+    paths: /etc/systemd/system
+    patterns: host-alert.conf
+    recurse: true
+    depth: 2
+  register: host_alerts_dropins
+
+- name: Remove drop-ins for units no longer watched
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ host_alerts_dropins.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+  when: (item.path | dirname | basename | regex_replace('\.d$', '')) not in host_alerts_units
+  notify: Reload systemd
+
+# Later roles may start watched units without reloading systemd themselves;
+# reload now so those units start with OnFailure in place.
+- name: Reload systemd before later roles start watched units
+  ansible.builtin.meta: flush_handlers

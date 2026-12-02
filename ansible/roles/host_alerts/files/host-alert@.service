@@ -1,0 +1,9 @@
+[Unit]
+Description=Alert on ntfy that %i failed
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=/zpool/secrets
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/host-alert --unit %i

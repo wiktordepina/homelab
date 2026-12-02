@@ -27,7 +27,7 @@ nvidia-device-nodes.service  oneshot: nvidia-smi -L (nvidia0, nvidiactl)
 
 `nvidia` also loads through the driver packages' `nvidia-drm` entry in `/etc/modules-load.d/nvidia.conf`, an alternative the packages own; `nvidia_uvm` has nothing else loading it at boot. Nodes are created with the driver's default mode, 0666; each container sets its own mode through its `devN` entries.
 
-If the boot kernel has no built module, `nvidia-device-nodes` and `nvidia-persistenced` fail, nothing retries them, and GPU containers do not start. Recover by fixing the module and converging PVE: the role starts both units after its `modprobe` task. The converge does not restart the containers `pve-guests` failed to start; start each one again, for example `./run/pve-ssh pct start 204`. To check the chain:
+If the boot kernel has no built module, `nvidia-device-nodes` and `nvidia-persistenced` fail, nothing retries them, and GPU containers do not start. Each failure sends an alert to `homelab-alerts` on ntfy, through the `host_alerts` role (see *Alerts*). Recover by fixing the module and converging PVE: the role starts both units after its `modprobe` task. The converge does not restart the containers `pve-guests` failed to start; start each one again, for example `./run/pve-ssh pct start 204`. To check the chain:
 
 ```bash
 ./run/pve-ssh 'systemctl --no-pager status nvidia-device-nodes nvidia-persistenced; nvidia-smi -q | grep -E "Persistence Mode|Performance State"'
@@ -37,6 +37,26 @@ If the boot kernel has no built module, `nvidia-device-nodes` and `nvidia-persis
 A healthy idle GPU shows persistence mode Enabled and state P8. Without the persistence daemon it stays in P0 at about 20 W with the fan near full.
 
 If the module is reloaded while the host runs, recreate the nodes with `./run/pve-ssh systemctl restart nvidia-device-nodes`; a converge does this when its `modprobe` task loads a module.
+
+## Alerts
+
+Two alerts cover a missing module. Both post through `host-alert`, from the `host_alerts` role, which must run before this role on the host.
+
+- **At boot:** `config/pve/playbook.yaml` lists `nvidia-device-nodes.service` and `nvidia-persistenced.service` in `host_alerts_units`, so each sends an alert when it fails. A missing module fails both, giving two alerts.
+- **Before the reboot:** `/etc/apt/apt.conf.d/80gpu-drivers-module-check` runs `/usr/local/sbin/gpu-drivers-module-check` after every dpkg transaction.
+  - It alerts for each installed kernel (`/boot/vmlinuz-*-pve`) that DKMS has no installed module for. The newest kernel, which GRUB boots next, alerts at high priority and is named as such. Fallback kernels alert at default priority, so they don't drown it out.
+  - The alert starts as a transient unit, so apt neither waits for ntfy nor fails because of the check.
+  - It repeats on every apt run until the module is built.
+  - The converge runs the same check once more, which covers kernels outside the running series.
+
+This role's own apt tasks set `GPU_DRIVERS_SKIP_MODULE_CHECK=1`, which turns the hook off. Those tasks install headers before a later task builds the module for them, so without the flag a converge would report kernels that it is about to fix. The role's own DKMS check still fails the converge if a series kernel is left without a module.
+
+To run the check by hand, for all installed kernels or for named ones:
+
+```bash
+./run/pve-ssh gpu-drivers-module-check
+./run/pve-ssh gpu-drivers-module-check 7.0.14-31-pve
+```
 
 ## Why Tesla 535 specifically
 
@@ -81,6 +101,7 @@ Installing a different DKMS build rebuilds the `nvidia-tesla-535/535.274.02` mod
 ## Dependencies
 
 - `base`
+- `host_alerts`, on the host only: it provides `host-alert`, which the module check uses. List it before this role; the converge fails if `host-alert` is missing.
 
 ## Example usage
 
@@ -90,6 +111,11 @@ On the PVE host (`config/pve/playbook.yaml`):
 - name: PVE Extras
   hosts: 192.168.200.100
   roles:
+    - role: host_alerts
+      vars:
+        host_alerts_units:
+          - nvidia-device-nodes.service
+          - nvidia-persistenced.service
     - gpu_drivers
 ```
 

@@ -90,6 +90,7 @@
   when:
     - gpu_drivers_install_kernel_module
     - gpu_drivers_dkms_current.rc | default(1) != 0
+  environment: "{{ gpu_drivers_converge_environment }}"
 
 # smi and persistenced only arrive as Recommends, but the device node unit
 # and the boot chain need both.
@@ -100,6 +101,7 @@
       - nvidia-tesla-535-smi
       - nvidia-persistenced
     state: present
+  environment: "{{ gpu_drivers_converge_environment }}"
   when: gpu_drivers_install_kernel_module
 
 # A kernel whose dkms hook failed (a build against an older DKMS source)
@@ -117,6 +119,7 @@
   ansible.builtin.apt:
     name: "{{ ['proxmox-headers-' ~ gpu_drivers_kernel_series] + gpu_drivers_series_kernels | map('regex_replace', '^', 'proxmox-headers-') | list }}"
     state: present
+  environment: "{{ gpu_drivers_converge_environment }}"
   when: gpu_drivers_install_kernel_module
 
 # Installing headers alone triggers no dkms build, so kernels whose headers
@@ -143,6 +146,42 @@
   register: gpu_drivers_dkms_status
   changed_when: false
   failed_when: "'installed' not in gpu_drivers_dkms_status.stdout"
+  when: gpu_drivers_install_kernel_module
+
+# The check alerts through a transient unit, so without host-alert its alerts
+# would fail where nothing reports them.
+- name: Check host-alert is installed (host)
+  ansible.builtin.stat:
+    path: /usr/local/sbin/host-alert
+  register: gpu_drivers_host_alert
+  when: gpu_drivers_install_kernel_module
+
+- name: Require host_alerts to run before this role (host)
+  ansible.builtin.assert:
+    that: gpu_drivers_host_alert.stat.executable | default(false)
+    fail_msg: /usr/local/sbin/host-alert is missing. List the host_alerts role before gpu_drivers.
+  when: gpu_drivers_install_kernel_module
+
+- name: Install the module check (host)
+  ansible.builtin.copy:
+    src: gpu-drivers-module-check
+    dest: /usr/local/sbin/gpu-drivers-module-check
+    mode: "0755"
+  when: gpu_drivers_install_kernel_module
+
+- name: Run the module check after every dpkg transaction (host)
+  ansible.builtin.copy:
+    src: 80gpu-drivers-module-check
+    dest: /etc/apt/apt.conf.d/80gpu-drivers-module-check
+    mode: "0644"
+  when: gpu_drivers_install_kernel_module
+
+# The DKMS check covers only the running series; this alerts for any other
+# installed kernel without the module, as the dpkg hook would.
+- name: Check every installed kernel has the module (host)
+  ansible.builtin.command:
+    cmd: /usr/local/sbin/gpu-drivers-module-check
+  changed_when: false
   when: gpu_drivers_install_kernel_module
 
 - name: Load nvidia kernel modules
