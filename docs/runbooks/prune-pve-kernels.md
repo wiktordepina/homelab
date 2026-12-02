@@ -33,7 +33,7 @@ Both must have a built module, or a boot into them brings up no GPU and no GPU c
 
 ```bash
 ./run/pve-ssh 'uname -r; ls /boot/vmlinuz-*; dkms status'
-./run/pve-ssh 'dpkg -l "proxmox-kernel-*" "proxmox-headers-*" | awk "/^[a-z][a-z] /{print \$1, \$2, \$3}"'
+./run/pve-ssh 'dpkg -l "proxmox-kernel-*" "proxmox-headers-*" | awk "/^[a-z][a-zA-Z] /{print \$1, \$2, \$3}"'
 ./run/pve-ssh 'apt-cache depends --installed proxmox-default-kernel | grep Depends'
 ```
 
@@ -51,6 +51,7 @@ Lines in state `rc` are kernels already removed but with configuration left behi
 ## Guards
 
 - **Never purge the running kernel** (`uname -r`).
+- **The running kernel must be the newest installed.** If a newer one is installed but not yet booted, reboot into it first and prune afterwards; otherwise "keep the running kernel and one fallback" picks the wrong pair.
 - **Never purge the series metapackage `proxmox-default-kernel` depends on.** Purging it removes `proxmox-default-kernel`, and with it `proxmox-ve`.
 - **Always dry-run first.** Abort if the dry run would remove anything beyond the packages you named, above all `proxmox-ve` or `proxmox-default-kernel`.
 
@@ -73,8 +74,8 @@ The kernel hooks remove each kernel's initramfs and DKMS module and regenerate t
 Then purge the configuration left by kernels removed earlier:
 
 ```bash
-./run/pve-ssh 'dpkg -l "proxmox-kernel-*" "pve-kernel-*" | awk "/^rc/{print \$2}"'
-./run/pve-ssh 'dpkg --purge $(dpkg -l "proxmox-kernel-*" "pve-kernel-*" | awk "/^rc/{print \$2}")'
+./run/pve-ssh 'dpkg -l "proxmox-kernel-*" "proxmox-headers-*" "pve-kernel-*" | awk "/^rc/{print \$2}"'
+./run/pve-ssh 'dpkg -l "proxmox-kernel-*" "proxmox-headers-*" "pve-kernel-*" | awk "/^rc/{print \$2}" | xargs -r dpkg --purge'
 ```
 
 ## Check
