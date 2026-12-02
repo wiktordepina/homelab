@@ -1,0 +1,11 @@
+---
+# Units whose failure raises an alert, as full unit names such as
+# `nvidia-device-nodes.service`. Template instances (`foo@bar.service`) are
+# not supported: the alert unit's own instance name would hold a second `@`.
+host_alerts_units: []
+
+# Straight at the ntfy container rather than through the proxy's DNS name, so
+# an alert does not depend on DNS or the reverse proxy being healthy.
+host_alerts_ntfy_url: http://10.20.1.202
+host_alerts_ntfy_topic: homelab-alerts
+host_alerts_ntfy_creds_file: /zpool/secrets/ntfy.sh

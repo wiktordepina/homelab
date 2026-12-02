@@ -21,4 +21,9 @@
             keep: 14
             age_identity: /zpool/secrets/hermes-backup.agekey
     - telegraf
+    - role: host_alerts
+      vars:
+        host_alerts_units:
+          - nvidia-device-nodes.service
+          - nvidia-persistenced.service
     - gpu_drivers
