@@ -97,6 +97,7 @@ Procedures. Read these to perform a specific operation.
 - [Create a runner](runbooks/create-runner.md) — provisioning an apply runner or a Forgejo Actions CI runner, and why the two are not the same machine.
 - [Rotate the wildcard SSL certificate](runbooks/rotate-wildcard-cert.md) — renewal of the LAN-side wildcard cert.
 - [Replace a disk in the ZFS pool](runbooks/replace-zfs-disk.md) — physical disk replacement and resilver.
+- [Prune old PVE kernels](runbooks/prune-pve-kernels.md) — removing old kernels, their headers and NVIDIA modules from the PVE host, with the guards that keep `proxmox-ve` installed.
 - [Upgrade Jellyfin across a major version](runbooks/upgrade-jellyfin.md) — backup, plugin removal and an uninterrupted first start around the converge; rebuilding 204 onto a new Debian release with its state restored.
 - [Post-deploy service setup](runbooks/post-deploy-setup.md) — manual steps that cannot be expressed in IaC.
 - [Troubleshooting](runbooks/troubleshooting.md) — common failure modes and where to look first.
