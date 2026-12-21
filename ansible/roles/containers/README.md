@@ -33,7 +33,7 @@ Because `docker compose up -d` only recreates a container when the compose file 
 
 ```yaml
 containers:
-  - name: portainer      # Must match folder name in config/docker/
+  - name: homepage       # Must match folder name in config/docker/
     state: up            # up, down, or destroyed
 ```
 
@@ -60,7 +60,7 @@ ansible:
     - role: containers
       vars:
         containers:
-          - name: portainer
+          - name: homepage
             state: up
           - name: homarr
             state: up
@@ -72,7 +72,7 @@ ansible:
 
 ```
 /containers/
-├── portainer/
+├── homepage/
 │   └── docker-compose.yaml
 ├── homarr/
 │   └── docker-compose.yaml
