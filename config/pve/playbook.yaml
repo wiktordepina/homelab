@@ -2,6 +2,7 @@
 - name: PVE Extras
   hosts: 192.168.200.100
   roles:
+    - unattended_upgrades
     - role: zfs_snapshots
       vars:
         zfs_snapshots_datasets:
