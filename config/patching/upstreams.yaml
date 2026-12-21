@@ -99,12 +99,6 @@ pins:
     source: github
     repo: netbox-community/netbox-docker
 
-  - name: Portainer
-    file: config/docker/portainer/docker-compose.yaml
-    pattern: 'portainer-ce:([0-9.]+)'
-    source: github
-    repo: portainer/portainer
-
   - name: Terraform (toolbox)
     file: runner-toolbox/Dockerfile
     pattern: 'TERRAFORM_VERSION=([0-9.]+)'
