@@ -9,7 +9,7 @@ A sweep is deliberate: every change goes through the normal converge path, one h
 The scheduled run only publishes totals, because this repository is public. Print the full report on a workstation:
 
 ```bash
-./run/patch-report > /tmp/patch-report.md
+./run/patch-report | less
 ```
 
 It needs SSH to the fleet (the same access as `./run/host-ssh`) and takes about ten seconds. When `gh` is logged in it uses that token for the GitHub release lookups; without one, a few runs in an hour exhaust the unauthenticated limit and the pins show as "Could not check".
@@ -20,11 +20,11 @@ Probe a subset with `--only`, which matches the start of a host's name:
 ./run/patch-report --only 206 pve
 ```
 
-Keep the report out of the repository, issues and PR text: a per-host list of missing fixes is a map for an attacker.
+Keep the report out of the repository, issues and PR text, and do not leave it in a shared directory: a per-host list of missing fixes is a map for an attacker.
 
 ## 2. Sort the findings
 
-Every line of the report falls into one of five buckets. Work through them in this order, because a converge can clear restart debt's cause and a reboot clears what a converge leaves running.
+Every line of the report falls into one of five buckets. Work through them in this order: a converge installs updates, which can add restart debt, so restarts and reboots come after converges and clear both at once.
 
 | Bucket | Report section | Action |
 |---|---|---|
@@ -51,17 +51,30 @@ An "apt lists Nd old" note means the daily refresh is not running at all. Conver
 
 ## 4. Converge
 
-A converge runs `base` (full `apt upgrade`, autoremove), re-pulls every image the host runs and restarts containers whose image changed, and runs each role's own update step (`pihole -up` on 100). That clears the Other column and moving-tag images.
+A converge runs `base` (`apt upgrade`, autoremove), re-pulls every image the host runs and restarts containers whose image changed, and runs each role's own update step (`pihole -up` on 100). That clears moving-tag images and most of the Other column.
 
-Before converging a host with state, snapshot it. Stateful hosts carry a `pve_extra` mount:
+`base` uses a plain `apt upgrade`, which holds back a package that needs a new dependency or the removal of another. If the Other column still lists packages after a converge, look at what a full upgrade would do before running it:
 
 ```bash
+./run/host-ssh <vmid> 'apt-get -s full-upgrade | grep -E "^(Inst|Remv)"'
+./run/host-ssh <vmid> 'apt-get -y full-upgrade'
+```
+
+Do not run the second line if the first shows a removal you do not expect.
+
+Snapshot before converging. A converge can pull an image that migrates its data, and state lives in more places than the `pve_extra` mounts: Docker named volumes and service databases sit on the guest's own root disk. Snapshot the root disk of every guest you converge, plus each `pve_extra` dataset it has:
+
+```bash
+./run/pve-ssh 'zfs snapshot zpool/subvol-<vmid>-disk-0@pre-sweep-<yyyy-mm-dd>'   # LXC root disk
+./run/pve-ssh 'zfs snapshot zpool/vm-<vmid>-disk-0@pre-sweep-<yyyy-mm-dd>'       # VM disk
 yq '.pve_extra' config/lxc/<vmid>.yaml
 ./run/pve-ssh 'df --output=source <host-path-from-the-mount>'
 ./run/pve-ssh 'zfs snapshot <dataset>@pre-sweep-<yyyy-mm-dd>'
 ```
 
-`df` names the dataset holding the path. Some services keep their data in a plain directory on the root `zpool` dataset (Home Assistant's `/zpool/homeassistant`, for one), so the snapshot is `zpool@pre-sweep-<yyyy-mm-dd>`, non-recursive. That costs nothing until the pool changes.
+`df` names the dataset holding a mount's host path. Some services keep their data in a plain directory on the root `zpool` dataset (Home Assistant's `/zpool/homeassistant`, for one), so that snapshot is `zpool@pre-sweep-<yyyy-mm-dd>`, non-recursive. Snapshots cost nothing until the data changes.
+
+A dispatch with `tf_action=apply` runs `terraform apply` before Ansible, with no confirmation. If the host's YAML has changed since its last apply, or the container drifted, the patch converge becomes a reshape. When in doubt, dispatch `tf_action=plan` first and read the plan.
 
 Probe, converge, probe again, one host at a time:
 
@@ -77,7 +90,7 @@ The dropdown value is `<vmid> - <hostname>`, exactly as in the workflow's option
 
 Not converged in a sweep:
 
-- **207 (LiteLLM)** tracks `main-stable`, so a converge pulls whatever is current. Leave it until its image is pinned.
+- **207 (`localai`)** runs LiteLLM on the moving `main-stable` tag, so a converge pulls whatever LiteLLM has published, alongside the OS updates and Open WebUI it does need. Until LiteLLM's image is pinned, converge 207 deliberately rather than skipping it: snapshot first, converge, then check that LiteLLM still serves and its spend reporting still works. Skipping it leaves the host's non-security packages and Open WebUI behind indefinitely.
 - **Apply runners (600-699)** are converged only with `bootstrap/apply-runner converge <vmid>` from a checkout of `origin/main`; see the [create-runner runbook](create-runner.md). The report does not probe them.
 
 Known converge failures:

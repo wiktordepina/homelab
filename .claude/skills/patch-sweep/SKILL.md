@@ -26,6 +26,9 @@ Follow [docs/runbooks/patch-sweep.md](../../../docs/runbooks/patch-sweep.md). It
 
 ## Finish
 
+The last two steps use the operator's companion tooling (a board and `mc-tool-reminders`); skip them where those are not installed.
+
+
 - Run `./run/patch-report` once more and summarise what changed, what remains and why.
 - Offer a board card for each deferred item, and the deletion of each pre-sweep snapshot once its host is healthy.
 - Set the next sweep's reminder, for 09:00 on the first Monday of next month (after that morning's drift report): `mc-tool-reminders set '<yyyy-mm-dd> 9am' 'Run /patch-sweep in homelab'`. Reminders do not repeat, so each sweep sets the next.
