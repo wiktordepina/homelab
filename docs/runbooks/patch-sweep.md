@@ -1,0 +1,180 @@
+# Patch sweep
+
+The weekly patch-drift report says what the fleet is behind on; this runbook is how to act on it. Run a sweep monthly, or sooner when the report shows something urgent (a security bulletin for an exposed service, a pinned component with a CVE).
+
+A sweep is deliberate: every change goes through the normal converge path, one host at a time, with a probe before and after. Nothing here runs unattended.
+
+## 1. Get the full report
+
+The scheduled run only publishes totals, because this repository is public. Print the full report on a workstation:
+
+```bash
+./run/patch-report | less
+```
+
+It needs SSH to the fleet (the same access as `./run/host-ssh`) and takes about ten seconds. When `gh` is logged in it uses that token for the GitHub release lookups; without one, a few runs in an hour exhaust the unauthenticated limit and the pins show as "Could not check".
+
+Probe a subset with `--only`, which matches the start of a host's name:
+
+```bash
+./run/patch-report --only 206 pve
+```
+
+Keep the report out of the repository, issues and PR text, and do not leave it in a shared directory: a per-host list of missing fixes is a map for an attacker.
+
+## 2. Sort the findings
+
+Every line of the report falls into one of five buckets. Work through them in this order: a converge installs updates, which can add restart debt, so restarts and reboots come after converges and clear both at once.
+
+| Bucket | Report section | Action |
+|---|---|---|
+| Already handled | Security column, on a host with unattended-upgrades | Leave it, unless it has sat for more than two days |
+| Converge | Other column, Container images | Converge the host |
+| Pin bump | Pinned components | Branch, bump, PR, converge |
+| Restart debt | Restart / reboot column | Restart services, or reboot the guest |
+| Kernel and PVE | `kernel:` lines, the `pve` row | Reboot the VM; PVE by hand |
+
+Unreachable hosts are a finding of their own: find out why before trusting the rest of the report.
+
+## 3. Already handled
+
+Guests (through `base`) and the PVE host install Debian security updates daily, security suite only. Debian randomises the two apt timers, so on some hosts the install runs before the list refresh and a fix lands up to a day late. A security package pending for one day is expected.
+
+If one has been pending for longer, check the host:
+
+```bash
+./run/host-ssh <vmid> 'unattended-upgrade --dry-run --debug 2>&1 | grep -E "Allowed origins|pkgs that look like"'
+./run/host-ssh <vmid> 'journalctl -u apt-daily -u apt-daily-upgrade --since -3d --no-pager | tail -20'
+```
+
+An "apt lists Nd old" note means the daily refresh is not running at all. Converging the host reinstates the timers.
+
+## 4. Converge
+
+A converge runs `base` (`apt upgrade`, autoremove), re-pulls every image the host runs and restarts containers whose image changed, and runs each role's own update step (`pihole -up` on 100). That clears moving-tag images and most of the Other column.
+
+`base` uses a plain `apt upgrade`, which holds back a package that needs a new dependency or the removal of another. If the Other column still lists packages after a converge, look at what a full upgrade would do before running it:
+
+```bash
+./run/host-ssh <vmid> 'apt-get -s full-upgrade | grep -E "^(Inst|Remv)"'
+./run/host-ssh <vmid> 'apt-get -y full-upgrade'
+```
+
+Do not run the second line if the first shows a removal you do not expect.
+
+Snapshot before converging. A converge can pull an image that migrates its data, and state lives in more places than the `pve_extra` mounts: Docker named volumes and service databases sit on the guest's own root disk. Snapshot the root disk of every guest you converge, plus each `pve_extra` dataset it has:
+
+```bash
+./run/pve-ssh 'zfs snapshot zpool/subvol-<vmid>-disk-0@pre-sweep-<yyyy-mm-dd>'   # LXC root disk
+./run/pve-ssh 'zfs snapshot zpool/vm-<vmid>-disk-0@pre-sweep-<yyyy-mm-dd>'       # VM disk
+yq '.pve_extra' config/lxc/<vmid>.yaml
+./run/pve-ssh 'df --output=source <host-path-from-the-mount>'
+./run/pve-ssh 'zfs snapshot <dataset>@pre-sweep-<yyyy-mm-dd>'
+```
+
+`df` names the dataset holding a mount's host path. Some services keep their data in a plain directory on the root `zpool` dataset (Home Assistant's `/zpool/homeassistant`, for one), so that snapshot is `zpool@pre-sweep-<yyyy-mm-dd>`, non-recursive. Snapshots cost nothing until the data changes.
+
+A dispatch with `tf_action=apply` runs `terraform apply` before Ansible, with no confirmation. If the host's YAML has changed since its last apply, or the container drifted, the patch converge becomes a reshape. When in doubt, dispatch `tf_action=plan` first and read the plan.
+
+Probe, converge, probe again, one host at a time:
+
+```bash
+./run/patch-report --only <vmid>
+gh workflow run _lxc.yml --ref main -f "vmid=<vmid> - <hostname>" -f tf_action=apply
+gh run list --workflow _lxc.yml --limit 1
+gh run watch <run-id> --exit-status
+./run/patch-report --only <vmid>
+```
+
+The dropdown value is `<vmid> - <hostname>`, exactly as in the workflow's options. VMs use `_vm.yml` the same way. External hosts use `_external_host.yml -f hostname=<name>`, and only when they are powered on.
+
+Not converged in a sweep:
+
+- **207 (`localai`)** runs LiteLLM on the moving `main-stable` tag, so a converge pulls whatever LiteLLM has published, alongside the OS updates and Open WebUI it does need. Until LiteLLM's image is pinned, converge 207 deliberately rather than skipping it: snapshot first, converge, then check that LiteLLM still serves and its spend reporting still works. Skipping it leaves the host's non-security packages and Open WebUI behind indefinitely.
+- **Apply runners (600-699)** are converged only with `bootstrap/apply-runner converge <vmid>` from a checkout of `origin/main`; see the [create-runner runbook](create-runner.md). The report does not probe them.
+
+Known converge failures:
+
+- **`Prune images` times out** ("Read timed out. (read timeout=60)") on a host with many old layers. The prune carries on and finishes on the host. Dispatch the converge again.
+- **Home Assistant upgraded, remote access still dead.** Nabu Casa cuts off remote access for an HA version named in a security bulletin, and sends an email saying which version to reach. The remote URL then drops the TLS handshake (curl exit 35). Upgrading fixes it; restarting does not.
+
+Afterwards, delete the snapshots once the services are confirmed healthy:
+
+```bash
+./run/pve-ssh 'zfs list -t snapshot -o name,used | grep pre-sweep'
+./run/pve-ssh 'zfs destroy <dataset>@pre-sweep-<yyyy-mm-dd>'
+```
+
+## 5. Pin bumps
+
+A pinned component moves only when its pin does. For each one behind:
+
+1. Read the upstream release notes between the pinned and the latest version. A major version, a database migration or a removed feature makes it its own change, with its own plan (Jellyfin's is in [upgrade-jellyfin](upgrade-jellyfin.md)). Check that "latest" is the release line actually run: GitHub's latest release can belong to another track.
+2. On a topic branch, bump the pin and anything pinned with it (a checksum, a URL). One commit per component.
+3. Lint, open a PR, merge, then converge the hosts that use it as in step 4.
+
+Pins and where their upstream lives are listed in `config/patching/upstreams.yaml`. A new pin is only watched once it has an entry there.
+
+## 6. Restart debt
+
+"Replaced libs still loaded" means a library was upgraded under running processes: they keep the old copy, security fix or not, until they restart. `reboot-required` on an LXC means the same thing, since LXCs share the PVE kernel.
+
+Restart only the listed services when they are few and named:
+
+```bash
+./run/host-ssh <vmid> 'systemctl restart <service>'
+```
+
+When the list includes `dbus-daemon`, `systemd-logind` or most of the host's daemons (a glibc update does this), reboot the guest instead:
+
+```bash
+./run/host-ssh <vmid> 'systemctl reboot'
+```
+
+Reboot one guest at a time and wait for it to come back. Never reboot two of the DNS path together (100 Pi-hole, 201 bind9), nor the reverse proxy (110) and the tunnel (208) together. A reboot of 206 can leave Home Assistant's cloud integration stuck in setup; see step 7.
+
+Probe the host again afterwards: the row should drop out of the report.
+
+## 7. Kernels and the PVE host
+
+A `kernel:` line on a VM means it runs an older kernel than the newest installed. Reboot it as in step 6.
+
+PVE takes only Debian security updates unattended; Proxmox packages and kernels arrive by hand:
+
+```bash
+./run/pve-ssh 'apt update && apt full-upgrade'
+```
+
+Always `full-upgrade` on PVE, never `upgrade`, which can hold back packages that need new dependencies.
+
+Before rebooting into a new kernel, confirm the NVIDIA module was built for it:
+
+```bash
+./run/pve-ssh 'ls /boot/vmlinuz-*; dkms status'
+```
+
+Every kernel that can boot needs a line `nvidia-tesla-535/<version>, <kernel>, x86_64: installed`. If the new kernel has none, do not reboot: the host comes up without its GPU and the GPU containers fail.
+
+Reboot, then check:
+
+```bash
+./run/pve-ssh 'uname -r; nvidia-smi -L; systemctl --failed --no-legend; pct list; qm list'
+./run/host-ssh 204 'nvidia-smi -L'
+./run/patch-report --only pve
+```
+
+Every guest restarts at once, and the spinning pool is saturated for several minutes; services are slow to start. Home Assistant's cloud integration can hang in setup during that window ("Waiting for integrations to complete setup: cloud" in its log, remote URL dead, HA otherwise up). Once the host has settled, restart the container:
+
+```bash
+./run/host-ssh 206 'docker restart homeassistant'
+```
+
+I/O pressure (`/proc/pressure/io`) stays high on this host even when idle: ZFS's `txg_sync` thread sleeps in uninterruptible wait, which counts as I/O pressure. Judge load by `zpool iostat -vl` latencies instead.
+
+Once a new kernel has run without trouble for a while, remove the old ones with the [prune-pve-kernels runbook](prune-pve-kernels.md).
+
+## 8. Close the sweep
+
+- Run `./run/patch-report` once more. What remains should be deliberate: deferred pins, hosts left alone.
+- Give each deferred item a card, with the reason it waits.
+- Delete the pre-sweep snapshots.
