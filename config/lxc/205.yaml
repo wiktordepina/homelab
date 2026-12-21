@@ -24,8 +24,6 @@ ansible:
     - role: containers
       vars:
         containers:
-          - name: portainer
-            state: down
           - name: uptime-kuma
             state: down
           - name: homarr
