@@ -165,14 +165,17 @@ def parse_pkg(line):
 
 
 def parse_image_ref(ref):
-    """Split an image reference into (registry host, repository, tag).
+    """Split an image reference into (registry host, repository, tag, digest).
 
-    Returns None for digest-pinned references, which cannot drift.
+    digest is the pinned digest of a tag@digest reference, else None. Returns
+    None for a bare repo@digest reference, which has no tag to compare with.
     """
-    if '@' in ref:
+    ref, _, digest = ref.partition('@')
+    last = ref.rsplit('/', 1)[-1]
+    if digest and ':' not in last:
         return None
     name, tag = ref, 'latest'
-    if ':' in ref.rsplit('/', 1)[-1]:
+    if ':' in last:
         name, tag = ref.rsplit(':', 1)
     first = name.split('/', 1)[0]
     if '/' in name and ('.' in first or ':' in first or first == 'localhost'):
@@ -183,7 +186,7 @@ def parse_image_ref(ref):
         registry = 'registry-1.docker.io'
         if '/' not in repository:
             repository = f'library/{repository}'
-    return registry, repository, tag
+    return registry, repository, tag, digest or None
 
 
 def bearer_token(challenge):
@@ -219,14 +222,22 @@ def check_images(results):
 
     def lookup(ref):
         parsed = parse_image_ref(ref)
-        # A full x.y.z tag does not move, so its digest cannot drift; such
-        # pins are compared with upstream through the pins manifest instead.
-        if parsed is None or re.search(r'\d+\.\d+\.\d+', parsed[2]):
+        if parsed is None:
+            return ref, ('pinned', None)
+        registry, repository, tag, pinned = parsed
+        # A bare x.y.z tag is treated as fixed; its version is compared with
+        # upstream through the pins manifest. A tag@digest pin is checked
+        # here too, because upstream rebuilds a tag in place for base-image
+        # security fixes and the pin would never see them.
+        if not pinned and re.search(r'\d+\.\d+\.\d+', tag):
             return ref, ('pinned', None)
         try:
-            return ref, ('ok', registry_digest(*parsed))
+            current = registry_digest(registry, repository, tag)
         except Exception as error:  # pylint: disable=broad-except
             return ref, ('error', str(error))
+        if pinned:
+            return ref, ('rebuilt' if current != pinned else 'pinned', None)
+        return ref, ('ok', current)
 
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         for ref, outcome in pool.map(lookup, sorted(refs)):
@@ -238,7 +249,9 @@ def check_images(results):
             state, value = remote[container['ref']]
             if state == 'pinned':
                 continue
-            if state == 'error':
+            if state == 'rebuilt':
+                status = 'tag rebuilt upstream since the pinned digest'
+            elif state == 'error':
                 status = f'registry lookup failed: {value}'
             elif not container['digests']:
                 status = 'no registry digest locally (built on the host?)'
@@ -288,6 +301,8 @@ def latest_dockerhub_tag(pin, headers):
     url = f"https://hub.docker.com/v2/repositories/{pin['repo']}/tags?{query}"
     with http_get(url, headers) as response:
         names = [result['name'] for result in json.load(response)['results']]
+    if 'tag' not in pin:
+        raise ValueError('a dockerhub pin needs a tag pattern')
     versions = [m.group(1) for m in (re.fullmatch(pin['tag'], n) for n in names) if m]
     if not versions:
         raise ValueError('no tag matches the tag pattern')
@@ -345,7 +360,7 @@ def render(results, image_rows, pin_rows, now):
     summary = {
         'security': sum(1 for f in drift.values() if 'security' in f),
         'restart': sum(1 for f in drift.values() if 'stale' in f or 'reboot' in f or 'kernel' in f),
-        'images': sum(1 for row in image_rows if row[3] == 'newer image on the registry'),
+        'images': sum(1 for row in image_rows if row[3].startswith(('newer image', 'tag rebuilt'))),
         'pins': len(behind),
         'unreachable': len(unreachable),
     }
@@ -438,7 +453,7 @@ def digest(drift, image_rows, behind, unreachable):
         parts.append('**Stale apt lists:** ' + ', '.join(lists))
     by_host = {}
     for host, container, _, status in image_rows:
-        mark = '' if status == 'newer image on the registry' else ' (lookup failed)'
+        mark = {'newer image on the registry': '', 'tag rebuilt upstream since the pinned digest': ' (rebuilt)'}.get(status, ' (lookup failed)')
         by_host.setdefault(short(host), []).append(container + mark)
     if by_host:
         parts.append('**Images behind:** ' + '; '.join(f"{h}: {', '.join(c)}" for h, c in by_host.items()))
