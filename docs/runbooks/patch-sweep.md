@@ -90,13 +90,19 @@ The dropdown value is `<vmid> - <hostname>`, exactly as in the workflow's option
 
 Converged with care, or not at all:
 
-- **Hosts running moving tags** (Open WebUI's `main` on 207, the `latest` stacks on 205) pull whatever upstream has published when converged. Snapshot first and check the service afterwards.
+- **Hosts running moving tags** (for example Open WebUI's `main` on 207, Home Assistant's `stable` on 206, the `latest` stacks on 205) pull whatever upstream has published when converged. Snapshot first and check the service afterwards.
 - **Apply runners (600-699)** are converged only with `bootstrap/apply-runner converge <vmid>` from a checkout of `origin/main`; see the [create-runner runbook](create-runner.md). The report does not probe them.
 
 Known converge failures:
 
 - **`Prune images` times out** ("Read timed out. (read timeout=60)") on a host with many old layers. The prune carries on and finishes on the host. Dispatch the converge again.
 - **Home Assistant upgraded, remote access still dead.** Nabu Casa cuts off remote access for an HA version named in a security bulletin, and sends an email saying which version to reach. The remote URL then drops the TLS handshake (curl exit 35). Upgrading fixes it; restarting does not.
+
+When a stack moves from a moving tag to a digest pin, remove the old tag on the host after its first converge. Otherwise the converge's image update keeps re-pulling an image nothing runs:
+
+```bash
+./run/host-ssh <vmid> 'docker image rm <image>:<old-tag>'
+```
 
 Afterwards, delete the snapshots once the services are confirmed healthy:
 

@@ -3,9 +3,13 @@
 #
 # file:    repo-relative path holding the pin
 # pattern: regex with one capture group that yields the pinned version
-# source:  github (api.github.com) or forgejo (any Forgejo/Gitea API at host)
-# tag:     optional regex with one capture group that turns the upstream
-#          release tag into a version comparable with the pin; default ^v?(.+)$
+# source:  github (api.github.com), forgejo (any Forgejo/Gitea API at host),
+#          or dockerhub (the image's tags, for images with no releases)
+# tag:     regex with one capture group that turns the upstream release tag
+#          into a version comparable with the pin; default ^v?(.+)$. For
+#          dockerhub it is required and must match a whole tag, which keeps
+#          the pin on its line (16.x, not 17 or 16.x-alpine).
+# name_filter: dockerhub only, a substring that narrows the tag listing
 #
 # Images on moving tags (latest, stable, main) need no entry: the report
 # compares their running digest with the registry instead. Pins that only
@@ -122,3 +126,11 @@ pins:
     pattern: 'litellm:v([0-9.]+)@'
     source: github
     repo: BerriAI/litellm
+
+  - name: Postgres (LiteLLM)
+    file: config/docker/litellm/docker-compose.yaml
+    pattern: 'postgres:(16\.[0-9]+)@'
+    source: dockerhub
+    repo: library/postgres
+    name_filter: '16.'
+    tag: '(16\.[0-9]+)'

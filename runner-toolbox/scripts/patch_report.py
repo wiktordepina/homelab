@@ -266,6 +266,8 @@ def latest_release(pin):
             headers['Authorization'] = f"Bearer {os.environ['GITHUB_TOKEN']}"
     elif pin['source'] == 'forgejo':
         url = f"{pin['host']}/api/v1/repos/{pin['repo']}/releases/latest"
+    elif pin['source'] == 'dockerhub':
+        return latest_dockerhub_tag(pin, headers)
     else:
         raise ValueError(f"unknown source {pin['source']!r}")
     with http_get(url, headers) as response:
@@ -274,6 +276,22 @@ def latest_release(pin):
     if not match:
         raise ValueError(f'tag {tag!r} does not match the tag pattern')
     return match.group(1)
+
+
+def latest_dockerhub_tag(pin, headers):
+    """Newest tag matching the pin's tag pattern, for images with no releases.
+
+    The pattern must match a whole tag, so a line such as 16.x is followed
+    without jumping to the next major or to a variant like 16.16-alpine.
+    """
+    query = urllib.parse.urlencode({'page_size': 100, 'name': pin.get('name_filter', '')})
+    url = f"https://hub.docker.com/v2/repositories/{pin['repo']}/tags?{query}"
+    with http_get(url, headers) as response:
+        names = [result['name'] for result in json.load(response)['results']]
+    versions = [m.group(1) for m in (re.fullmatch(pin['tag'], n) for n in names) if m]
+    if not versions:
+        raise ValueError('no tag matches the tag pattern')
+    return max(versions, key=version_key)
 
 
 def check_pins(repo):
