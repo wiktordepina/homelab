@@ -1,0 +1,15 @@
+#!/bin/bash
+
+for scr in /pve/secrets/*.sh; do
+  source "${scr}"
+done
+
+for fnc in /opt/functions/*.sh; do
+  source "${fnc}"
+done
+
+# patch_report.py reads these from its environment, and a plain assignment
+# in a secrets file would not reach it.
+export NTFY_HOST NTFY_CREDS
+
+patch_report.py --notify --run-url "${1}"

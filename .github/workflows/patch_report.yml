@@ -1,0 +1,27 @@
+---
+name: Patch drift report
+
+on:
+  schedule:
+    # Monday 07:00 UTC, before the working week starts.
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: patch-report
+
+jobs:
+  Report:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      # The report goes to stdout and straight into the job summary, so the
+      # toolbox container (root) leaves no file behind in the checkout.
+      - name: Probe the fleet
+        run: >-
+          ./run/execute_runner patch_report
+          'https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}'
+          >> "${GITHUB_STEP_SUMMARY}"

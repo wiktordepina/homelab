@@ -52,6 +52,8 @@ Invoking `./run/execute_runner` from a developer machine is unsupported by desig
 
 **Hypervisor configuration** (`ansible_pve`). Run Ansible against the Proxmox host itself. Used for host-level concerns that are not specific to any container.
 
+**Patch-drift report** (`patch_report <run-url>`). Probe every guest, the hypervisor and the external hosts over SSH, read-only, and report what is behind: pending security and other package updates, reboot or restart debt (a newer kernel installed, or processes still using a deleted shared library), running containers on a moving tag whose registry digest has moved, and pinned components behind their latest upstream release. The pins it checks, and where each one's upstream lives, are listed in `config/patching/upstreams.yaml`; a new pin is only watched once it has an entry there. The Markdown report goes to stdout and a short summary to ntfy. A scheduled workflow runs it weekly; it changes nothing, so acting on the report remains a deliberate converge.
+
 **Repository linting** (`./run/lint`). Run the suite of static checks against the working tree. This is the one operation that is safe to run on a developer machine, since it neither reads secrets nor writes state.
 
 A few smaller operations exist for plumbing — `ntfy_workflow_status` for workflow notifications, `render_lxc_playbook`, `render_vm_playbook`, and `render_external_host_playbook` for generating per-host playbooks on demand — and are not normally invoked by hand.

@@ -1,0 +1,122 @@
+---
+# Pinned components the weekly patch-drift report compares against upstream.
+#
+# file:    repo-relative path holding the pin
+# pattern: regex with one capture group that yields the pinned version
+# source:  github (api.github.com) or forgejo (any Forgejo/Gitea API at host)
+# tag:     optional regex with one capture group that turns the upstream
+#          release tag into a version comparable with the pin; default ^v?(.+)$
+#
+# Images on moving tags (latest, stable, main) need no entry: the report
+# compares their running digest with the registry instead.
+pins:
+  - name: Forgejo
+    file: ansible/roles/forgejo/defaults/main.yaml
+    pattern: 'forgejo_version: "([^"]+)"'
+    source: forgejo
+    host: https://codeberg.org
+    repo: forgejo/forgejo
+
+  - name: Forgejo runner
+    file: ansible/roles/forgejo_runner/defaults/main.yaml
+    pattern: 'forgejo_runner_version: "([^"]+)"'
+    source: forgejo
+    host: https://code.forgejo.org
+    repo: forgejo/runner
+
+  - name: GitHub Actions runner
+    file: ansible/roles/runner/defaults/main.yaml
+    pattern: 'runner_version: "([^"]+)"'
+    source: github
+    repo: actions/runner
+
+  - name: Jellyfin
+    file: ansible/roles/jellyfin/vars/main.yml
+    pattern: 'jellyfin-server_([0-9.]+)\+'
+    source: github
+    repo: jellyfin/jellyfin
+
+  - name: jellyfin-ffmpeg
+    file: ansible/roles/jellyfin/vars/main.yml
+    pattern: 'jellyfin-ffmpeg[0-9]*_([0-9.]+-[0-9]+)-'
+    source: github
+    repo: jellyfin/jellyfin-ffmpeg
+
+  - name: node_exporter
+    file: ansible/roles/node_exporter/defaults/main.yaml
+    pattern: 'node_exporter_version: ([0-9.]+)'
+    source: github
+    repo: prometheus/node_exporter
+
+  - name: Signum miner
+    file: ansible/roles/signum_miner/vars/main.yaml
+    pattern: "signum_miner_version: '([^']+)'"
+    source: github
+    repo: signum-network/signum-miner
+
+  - name: cockpit-file-sharing
+    file: ansible/roles/cockpit/vars/main.yaml
+    pattern: 'cockpit_file_sharing_version: ([0-9.]+)'
+    source: github
+    repo: 45Drives/cockpit-file-sharing
+
+  - name: cockpit-navigator
+    file: ansible/roles/cockpit/vars/main.yaml
+    pattern: 'cockpit_navigator_version: ([0-9.]+)'
+    source: github
+    repo: 45Drives/cockpit-navigator
+
+  - name: cockpit-identities
+    file: ansible/roles/cockpit/vars/main.yaml
+    pattern: 'cockpit_identities_version: ([0-9.]+)'
+    source: github
+    repo: 45Drives/cockpit-identities
+
+  - name: yq (workstation)
+    file: ansible/roles/claude_workstation/defaults/main.yaml
+    pattern: 'claude_workstation_yq_version: "([^"]+)"'
+    source: github
+    repo: mikefarah/yq
+
+  - name: uv (maitre-d)
+    file: ansible/roles/maitre_d/defaults/main.yaml
+    pattern: 'maitre_d_uv_version: "([^"]+)"'
+    source: github
+    repo: astral-sh/uv
+
+  - name: n8n
+    file: config/docker/n8n/docker-compose.yaml
+    pattern: 'n8n:([0-9.]+)'
+    source: github
+    repo: n8n-io/n8n
+    tag: '^n8n@(.+)$'
+
+  - name: NetAlertX
+    file: config/docker/netalertx/docker-compose.yaml
+    pattern: 'netalertx:([0-9.]+)'
+    source: github
+    repo: jokob-sk/NetAlertX
+
+  - name: netbox-docker
+    file: config/docker/netbox/docker-compose.yaml
+    pattern: 'netbox:v[0-9.]+-([0-9.]+)'
+    source: github
+    repo: netbox-community/netbox-docker
+
+  - name: Portainer
+    file: config/docker/portainer/docker-compose.yaml
+    pattern: 'portainer-ce:([0-9.]+)'
+    source: github
+    repo: portainer/portainer
+
+  - name: Terraform (toolbox)
+    file: runner-toolbox/Dockerfile
+    pattern: 'TERRAFORM_VERSION=([0-9.]+)'
+    source: github
+    repo: hashicorp/terraform
+
+  - name: uv (toolbox)
+    file: runner-toolbox/Dockerfile
+    pattern: 'UV_VERSION=([0-9.]+)'
+    source: github
+    repo: astral-sh/uv
