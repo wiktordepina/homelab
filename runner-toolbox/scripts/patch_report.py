@@ -9,10 +9,13 @@ stdout. Nothing on any host is changed.
 
 Usage:
     patch_report.py [--repo DIR] [--pve ADDR] [--run-url URL] [--notify]
-                    [--only NAME ...] [--ssh-option OPT ...]
+                    [--counts-only] [--only NAME ...] [--ssh-option OPT ...]
 
---notify posts a one-screen summary to ntfy; it needs NTFY_HOST and
-NTFY_CREDS in the environment. Progress and errors go to stderr.
+--notify posts a compact digest to ntfy; it needs NTFY_HOST and NTFY_CREDS
+in the environment. --counts-only prints totals instead of the full report:
+the GitHub repository is public, and so are its job summaries and logs, so
+the scheduled run must never print which host is missing which fix.
+Progress and errors go to stderr.
 """
 
 import argparse
@@ -39,14 +42,19 @@ set +e
 echo "os=${VERSION_CODENAME:-${ID:-unknown}}"
 echo "virt=$(systemd-detect-virt 2>/dev/null || echo none)"
 if command -v apt-get >/dev/null 2>&1; then
-  newest=$(stat -c %Y /var/lib/apt/lists/*Release 2>/dev/null | sort -n | tail -1)
-  echo "lists_age=$(( $(date +%s) - ${newest:-0} ))"
+  # List files carry the mirror's Last-Modified, so prefer the stamp APT
+  # writes after a successful update where the periodic timers run.
+  newest=$(stat -c %Y /var/lib/apt/periodic/update-success-stamp /var/lib/apt/lists/*Release 2>/dev/null | sort -n | tail -1)
+  [ -n "$newest" ] && echo "lists_age=$(( $(date +%s) - newest ))"
   LC_ALL=C apt list --upgradable 2>/dev/null | grep / | sed 's/^/pkg=/'
 fi
 [ -f /var/run/reboot-required ] && echo "reboot=1"
 echo "kernel_running=$(uname -r)"
 ls /boot/vmlinuz-* 2>/dev/null | sed 's|^/boot/vmlinuz-||' | sort -V | tail -1 | sed 's/^/kernel_newest=/'
+# On PVE /proc also holds every LXC's processes; only count this host's own.
+own_ns=$(readlink /proc/1/ns/pid)
 for p in /proc/[0-9]*; do
+  [ "$(readlink "$p/ns/pid" 2>/dev/null)" = "$own_ns" ] || continue
   libs=$(grep -oE '[^/ ]+\.so[^ /]* \(deleted\)$' "$p/maps" 2>/dev/null | sed 's/ (deleted)$//' | sort -u)
   [ -n "$libs" ] && { echo "stale=$(cat "$p/comm" 2>/dev/null)"; echo "$libs" | sed 's/^/stalelib=/'; }
 done | sort -u
@@ -68,6 +76,10 @@ MANIFEST_ACCEPT = ', '.join([
 
 LISTS_STALE_SECONDS = 2 * 86400
 
+# Apply runners are reshaped only through the bootstrap, and the fleet key is
+# not authorised on them.
+NOT_PROBED = '600-699'
+
 
 def log(message):
     print(message, file=sys.stderr, flush=True)
@@ -86,8 +98,6 @@ def inventory(repo, pve_address):
     for kind in ('lxc', 'vm'):
         for path in sorted((repo / 'config' / kind).glob('*.yaml')):
             vmid = path.stem
-            # Apply runners are reshaped only through the bootstrap and are
-            # not reachable with the fleet key.
             if kind == 'lxc' and re.fullmatch(r'6\d\d', vmid):
                 continue
             config = yaml.safe_load(path.read_text())['terraform']
@@ -251,6 +261,7 @@ def latest_release(pin):
     headers = {'Accept': 'application/json', 'User-Agent': 'homelab-patch-report'}
     if pin['source'] == 'github':
         url = f"https://api.github.com/repos/{pin['repo']}/releases/latest"
+        # Unauthenticated calls share a 60-an-hour budget per public IP.
         if os.environ.get('GITHUB_TOKEN'):
             headers['Authorization'] = f"Bearer {os.environ['GITHUB_TOKEN']}"
     elif pin['source'] == 'forgejo':
@@ -347,7 +358,7 @@ def render(results, image_rows, pin_rows, now):
             libs, processes = findings['stale']
             restart.append(
                 f"replaced libs still loaded ({', '.join(libs[:5])}{', ...' if len(libs) > 5 else ''}) "
-                f"by {len(processes)} process(es): {', '.join(processes[:6])}"
+                f"by {', '.join(processes[:6])}{', ...' if len(processes) > 6 else ''}"
             )
         security = findings.get('security', [])
         security_cell = f"{len(security)}: {', '.join(security[:6])}" if security else ''
@@ -383,29 +394,76 @@ def render(results, image_rows, pin_rows, now):
         lines += [f"- {r['name']} ({r['address']}): {r['error']}" for r in unreachable]
         lines.append('')
 
-    return '\n'.join(lines), summary
+    lines += [f'Not probed: apply runners ({NOT_PROBED}), which the fleet key cannot reach.', '']
+
+    return '\n'.join(lines), summary, digest(drift, image_rows, behind, unreachable)
 
 
-def notify(summary, run_url):
+def short(name):
+    return name.split(' ', 1)[0]
+
+
+def digest(drift, image_rows, behind, unreachable):
+    """Compact Markdown for ntfy, which caps a message at 4 KiB."""
+    parts = []
+    security = [f"{short(h)} ({len(f['security'])})" for h, f in drift.items() if 'security' in f]
+    if security:
+        parts.append('**Security pending:** ' + ', '.join(security))
+    kernel = [short(h) for h, f in drift.items() if 'kernel' in f]
+    if kernel:
+        parts.append('**Kernel reboot:** ' + ', '.join(kernel))
+    restart = [short(h) for h, f in drift.items() if 'stale' in f or 'reboot' in f]
+    if restart:
+        parts.append(f'**Restart debt ({len(restart)}):** ' + ', '.join(restart))
+    lists = [f"{short(h)} ({f['lists']})" for h, f in drift.items() if 'lists' in f]
+    if lists:
+        parts.append('**Stale apt lists:** ' + ', '.join(lists))
+    by_host = {}
+    for host, container, _, status in image_rows:
+        mark = '' if status == 'newer image on the registry' else ' (lookup failed)'
+        by_host.setdefault(short(host), []).append(container + mark)
+    if by_host:
+        parts.append('**Images behind:** ' + '; '.join(f"{h}: {', '.join(c)}" for h, c in by_host.items()))
+    if behind:
+        parts.append('**Pins behind:** ' + ', '.join(f'{n} {c} → {l}' for n, c, l, _ in behind))
+    if unreachable:
+        parts.append('**Unreachable:** ' + ', '.join(short(r['name']) for r in unreachable))
+    text = '\n\n'.join(parts) or 'Nothing behind.'
+    encoded = text.encode()
+    if len(encoded) > 3900:
+        text = encoded[:3900].decode(errors='ignore') + '\n\n… truncated; run ./run/patch-report for the rest.'
+    return text
+
+
+def counts(summary, now):
+    return '\n'.join([
+        f'# Patch drift, {now:%Y-%m-%d %H:%M} UTC',
+        '',
+        f"- {summary['security']} host(s) with pending security updates",
+        f"- {summary['restart']} host(s) needing a service restart or reboot",
+        f"- {summary['images']} container(s) behind their registry tag",
+        f"- {summary['pins']} pinned component(s) behind upstream",
+        f"- {summary['unreachable']} host(s) unreachable",
+        '',
+        'The detail went to ntfy. This repository is public, so the full report',
+        'is only printed locally: run `./run/patch-report` from a workstation.',
+    ])
+
+
+def notify(summary, body, run_url):
     host, creds = os.environ.get('NTFY_HOST'), os.environ.get('NTFY_CREDS')
     if not host or not creds:
-        log('NTFY_HOST or NTFY_CREDS unset; not notifying')
-        return
-    body = '\n'.join([
-        f"{summary['security']} host(s) with pending security updates",
-        f"{summary['restart']} need a restart or reboot",
-        f"{summary['images']} container(s) behind their tag",
-        f"{summary['pins']} pin(s) behind upstream",
-        f"{summary['unreachable']} unreachable",
-    ])
-    drifted = summary['security'] or summary['images'] or summary['pins']
+        raise RuntimeError('NTFY_HOST or NTFY_CREDS unset; cannot notify')
+    # An unreachable host is a failed probe, not a clean one.
+    drifted = summary['security'] or summary['images'] or summary['pins'] or summary['unreachable']
     headers = {
         'Title': 'Patch drift report',
         'Tags': 'warning' if drifted else 'white_check_mark',
+        'Markdown': 'yes',
         'Authorization': 'Basic ' + base64.b64encode(creds.encode()).decode(),
     }
     if run_url:
-        headers['Actions'] = f'view, Open report, {run_url}, clear=true'
+        headers['Actions'] = f'view, Open run, {run_url}, clear=true'
     request = urllib.request.Request(
         f'{host}/gh-worker', data=body.encode(), headers=headers, method='POST',
     )
@@ -419,6 +477,7 @@ def main():
     parser.add_argument('--pve', default='192.168.200.100')
     parser.add_argument('--run-url', default='')
     parser.add_argument('--notify', action='store_true')
+    parser.add_argument('--counts-only', action='store_true')
     parser.add_argument('--only', nargs='*', help='probe only hosts whose name starts with one of these')
     parser.add_argument('--ssh-option', action='append', default=[])
     args = parser.parse_args()
@@ -436,10 +495,11 @@ def main():
     log('checking pinned components')
     pin_rows = check_pins(args.repo)
 
-    report, summary = render(results, image_rows, pin_rows, datetime.datetime.now(datetime.UTC))
-    print(report)
+    now = datetime.datetime.now(datetime.UTC)
+    report, summary, compact = render(results, image_rows, pin_rows, now)
+    print(counts(summary, now) if args.counts_only else report)
     if args.notify:
-        notify(summary, args.run_url)
+        notify(summary, compact, args.run_url)
 
 
 if __name__ == '__main__':

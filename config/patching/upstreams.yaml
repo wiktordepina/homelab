@@ -8,7 +8,9 @@
 #          release tag into a version comparable with the pin; default ^v?(.+)$
 #
 # Images on moving tags (latest, stable, main) need no entry: the report
-# compares their running digest with the registry instead.
+# compares their running digest with the registry instead. Pins that only
+# set a first install (the GitHub Actions runner updates itself) stay out,
+# since they would always read as behind.
 pins:
   - name: Forgejo
     file: ansible/roles/forgejo/defaults/main.yaml
@@ -23,12 +25,6 @@ pins:
     source: forgejo
     host: https://code.forgejo.org
     repo: forgejo/runner
-
-  - name: GitHub Actions runner
-    file: ansible/roles/runner/defaults/main.yaml
-    pattern: 'runner_version: "([^"]+)"'
-    source: github
-    repo: actions/runner
 
   - name: Jellyfin
     file: ansible/roles/jellyfin/vars/main.yml

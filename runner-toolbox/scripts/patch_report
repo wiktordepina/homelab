@@ -12,4 +12,4 @@ done
 # in a secrets file would not reach it.
 export NTFY_HOST NTFY_CREDS
 
-patch_report.py --notify --run-url "${1}"
+patch_report.py --notify --counts-only --run-url "${1}"
