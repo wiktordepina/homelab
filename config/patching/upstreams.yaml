@@ -116,3 +116,9 @@ pins:
     pattern: 'UV_VERSION=([0-9.]+)'
     source: github
     repo: astral-sh/uv
+
+  - name: LiteLLM
+    file: config/docker/litellm/docker-compose.yaml
+    pattern: 'litellm:v([0-9.]+)@'
+    source: github
+    repo: BerriAI/litellm

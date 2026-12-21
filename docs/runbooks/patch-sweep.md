@@ -88,9 +88,9 @@ gh run watch <run-id> --exit-status
 
 The dropdown value is `<vmid> - <hostname>`, exactly as in the workflow's options. VMs use `_vm.yml` the same way. External hosts use `_external_host.yml -f hostname=<name>`, and only when they are powered on.
 
-Not converged in a sweep:
+Converged with care, or not at all:
 
-- **207 (`localai`)** runs LiteLLM on the moving `main-stable` tag, so a converge pulls whatever LiteLLM has published, alongside the OS updates and Open WebUI it does need. Until LiteLLM's image is pinned, converge 207 deliberately rather than skipping it: snapshot first, converge, then check that LiteLLM still serves and its spend reporting still works. Skipping it leaves the host's non-security packages and Open WebUI behind indefinitely.
+- **Hosts running moving tags** (Open WebUI's `main` on 207, the `latest` stacks on 205) pull whatever upstream has published when converged. Snapshot first and check the service afterwards.
 - **Apply runners (600-699)** are converged only with `bootstrap/apply-runner converge <vmid>` from a checkout of `origin/main`; see the [create-runner runbook](create-runner.md). The report does not probe them.
 
 Known converge failures:
