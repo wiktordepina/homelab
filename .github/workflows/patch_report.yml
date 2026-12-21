@@ -1,0 +1,38 @@
+---
+name: Patch drift report
+
+on:
+  schedule:
+    # Monday 07:00 UTC, before the working week starts.
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: patch-report
+
+jobs:
+  Report:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      # The repository is public, so the summary carries counts only; the
+      # detail goes to ntfy. The toolbox writes to stdout rather than into
+      # the checkout, so it leaves no root-owned file behind.
+      - name: Probe the fleet
+        run: >-
+          ./run/execute_runner patch_report
+          'https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}'
+          >> "${GITHUB_STEP_SUMMARY}"
+  # The report's own notification only fires when it gets that far, so a
+  # crash would otherwise go quiet.
+  Ntfy:
+    runs-on: self-hosted
+    if: ${{ failure() }}
+    needs:
+      - Report
+    steps:
+      - name: Ntfy
+        run: ./run/execute_runner ntfy_workflow_status '${{ github.workflow }}' '${{ needs.Report.result }}' 'https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}'

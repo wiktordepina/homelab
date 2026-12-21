@@ -1,0 +1,26 @@
+#!/bin/bash
+#
+# patch-report - Print the full patch-drift report from a workstation.
+#
+# Description:
+#   The scheduled workflow publishes counts only, because the repository's
+#   job summaries are public. This runs the same read-only probe locally,
+#   over the laptop's own SSH access, and prints the whole report. Nothing is
+#   sent to ntfy and nothing on any host changes.
+#
+# Usage:
+#   ./run/patch-report [--only <name-prefix> ...]
+#
+# Example:
+#   ./run/patch-report --only 206 pve
+
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+if [[ -z "${GITHUB_TOKEN:-}" ]] && command -v gh > /dev/null; then
+  GITHUB_TOKEN="$(gh auth token 2> /dev/null || true)"
+  export GITHUB_TOKEN
+fi
+exec python3 runner-toolbox/scripts/patch_report.py --repo . \
+  --ssh-option StrictHostKeyChecking=accept-new "$@"
