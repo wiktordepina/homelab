@@ -7,8 +7,10 @@
   ansible.builtin.command: "docker images --format {% raw %}'{{.Repository}}:{{.Tag}}'{% endraw %}"
   register: local_images
 
+# An image pinned by digest lists with the tag <none>. It cannot drift, so
+# there is nothing to re-pull, and pulling "<repo>:<none>" would fail.
 - name: Update images
   community.docker.docker_image_pull:
     name: "{{ item }}"
     platform: amd64
-  with_items: "{{ local_images.stdout_lines }}"
+  with_items: "{{ local_images.stdout_lines | reject('search', ':<none>$') | list }}"
