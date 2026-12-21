@@ -21,8 +21,8 @@ claude_workstation_mait_code_bootstrap_url: "https://raw.githubusercontent.com/w
 
 claude_workstation_fj_version: "0.6.0"
 claude_workstation_fj_sha256: ea559da5449b6dd7e0dd9f7ea51c906b575696f782edd606b52adcf773602742
-claude_workstation_yq_version: "4.53.6"
-claude_workstation_yq_sha256: c5f056448f973ae7d39b5401949648a78f2dc1947d6a8eb65be60d5c504b9385
+claude_workstation_yq_version: "4.55.1"
+claude_workstation_yq_sha256: 6e92be74575f4a03255b0aff9f7fcba37071a26c955387d4f62ca21ed4e190e9
 
 # Forgejo on its own address and port, as the runners reach it, never through
 # nginx: squid only sees the name in a CONNECT, and nginx picks a site by SNI
