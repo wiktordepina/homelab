@@ -1,0 +1,4 @@
+---
+# Seconds the install waits for the dpkg lock, so a converge that lands during
+# an unattended run waits for it instead of failing.
+unattended_upgrades_apt_lock_timeout: 900
