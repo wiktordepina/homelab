@@ -12,7 +12,7 @@ A new service has been provisioned and configured, but trying to reach it fails.
 
 **Reach by IP works, reach by name does not.** The internal DNS record was not added or DNS was not applied. Check the internal zone for the service's hostname; if it is missing, edit the zone file and apply DNS. If the record is there but resolution fails, the issue is on the resolver side rather than the records side.
 
-**Reach by name works, reach via the proxy does not.** Either the proxy is not aware of the new backend, or the LAN-side proxy zone does not have a record for the friendly name, or both. Both edits are needed; either one alone is not enough.
+**Reach by name works, reach via the proxy does not.** The record, the proxy block and the dashboard tile all come from one entry in `config/services.yaml`, but each is applied separately. If the name does not resolve, the DNS run that the merge started failed or never ran. If it resolves but the proxy does not answer for it, `110` has not been converged since the entry was added.
 
 **Reach via the proxy returns errors but the backend is up.** The backend may need to be told it is behind a proxy. Some services reject forwarded headers from unknown sources, or build absolute URLs from the wrong host. See [concepts/reverse-proxy](../concepts/reverse-proxy.md) for the trusted-proxies pattern.
 

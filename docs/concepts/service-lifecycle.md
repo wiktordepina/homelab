@@ -22,7 +22,7 @@ A new service typically requires changes across the following layers. Each is de
 
 **Internal DNS.** A record in the internal discovery zone, mapping the service's hostname to the container's address. Without this, no other container can find the service by name.
 
-**LAN-side reverse proxy.** If the service has a UI intended for browser access, an entry in the proxy configuration and a corresponding record in the LAN-side proxy zone. Both are needed: the proxy needs to know which backend to forward to, and DNS needs to point the friendly name at the proxy.
+**Service catalogue.** If the service has a UI intended for browser access, one entry in the [service catalogue](../reference/service-catalogue.md). The LAN-side DNS name, the proxy route and the tile on the index dashboard are all generated from it, so they cannot disagree.
 
 **Monitoring.** If the service exposes metrics, a scrape entry pointing the metrics collector at it. If it does not, this layer is skipped.
 

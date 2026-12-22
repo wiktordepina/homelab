@@ -10,6 +10,13 @@ Three consumers read it, and none of them keeps its own copy:
 
 Adding a service is therefore a single edit. This is a deliberate consequence of the lockstep principle: the failure mode the catalogue removes is the half-published service that resolves but does not proxy, or proxies but never appears on the index.
 
+One edit still takes three applies. Merging applies the DNS record; the proxy and the dashboard wait for a dispatch, one after the other:
+
+```bash
+gh workflow run _lxc.yml --ref main -f vmid="110 - nginx" -f tf_action=apply        # proxy block
+gh workflow run _lxc.yml --ref main -f vmid="205 - dockerhost" -f tf_action=apply   # dashboard tile
+```
+
 For the procedure, see [runbooks/add-service](../runbooks/add-service.md). For why the proxy is shaped the way it is, see [concepts/reverse-proxy](../concepts/reverse-proxy.md).
 
 ## Top-level shape
