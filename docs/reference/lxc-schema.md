@@ -46,7 +46,7 @@ Mount points declared here are visible to Terraform and Proxmox in the standard 
 
 ## Extra network interfaces
 
-The standard provisioning gives a container one network interface (`eth0`) on the homelab DMZ subnet, with the address derived from the VMID and the gateway pointing at the upstream router. That is sufficient for almost every container.
+The standard provisioning gives a container one network interface (`eth0`) on the homelab DMZ subnet, with an address that follows the [VMID convention](#vmid-ranges) and the gateway pointing at the upstream router. That is sufficient for almost every container.
 
 A small number of containers — those whose job is to observe traffic on subnets the LXC fleet does not normally see — need additional interfaces on bridges that carry other VLANs. The optional `extra_networks` list expresses this: each entry attaches a further interface (`eth1`, `eth2`, …) to a named Proxmox bridge, with an optional 802.1Q VLAN tag, an optional address, and an optional gateway.
 
@@ -81,8 +81,10 @@ A small inline-tasks form exists for one-off configuration that does not justify
 
 The VMID space is partitioned by purpose: `100–199` for infrastructure containers, `200–499` for applications, `500–599` for CI runners, `600–699` for apply runners. The ranges are conventions, not enforced limits, and exist so that anyone looking at a number can immediately tell what kind of container it is. See [concepts/networking](../concepts/networking.md) for the addressing model that the VMID feeds into.
 
-Containers below `500` take the address `10.20.1.<vmid>`. Runners cannot, because their VMIDs do not fit in an octet, so each runner range has a subnet of its own:
+The address follows from the VMID, by a rule per range:
 
+- Infrastructure containers have fixed, memorable addresses: `100` is `10.20.1.1` and `110` is `10.20.1.10`.
+- Applications take `10.20.1.0 + <vmid>`. Up to `255` that is `10.20.1.<vmid>`; above it the address rolls over to `10.20.2.<vmid - 256>`, so `300` is `10.20.2.44`. Skip `255` and `256`: `10.20.1.255` and `10.20.2.0` are valid in a `/16`, but some software refuses addresses ending in `.255` or `.0`.
 - CI runners take `10.20.5.<vmid - 499>`: `501` is `10.20.5.2`, `502` is `10.20.5.3`.
 - Apply runners take `10.20.6.<vmid - 599>`: `600` is `10.20.6.1`.
 
