@@ -22,7 +22,7 @@ A recurring problem with naive reverse-proxy configuration is that **services wi
 
 Several services in the homelab depend on WebSockets or long-lived streaming connections for their normal operation. Their UIs *appear* to work over a basic HTTP/1.0 proxy and only break for the live-update path. The breakage is silent: there is no error, just a UI that does not move.
 
-The proxy's configuration in the `nginx_reverse_proxy` Ansible role is therefore expected to support, by default, every backend that needs WebSockets — not as a per-service opt-in. The codeowner's pattern is "configure the proxy correctly once, treat it as table-stakes, never tune it per-service unless there is a strong reason". Specifically the proxy advertises HTTP/1.1 to backends, forwards the upgrade and connection headers, and passes the original scheme so backends can build correct URLs.
+The proxy's configuration is therefore expected to support, by default, every backend that needs WebSockets — not as a per-service opt-in. The codeowner's pattern is "configure the proxy correctly once, treat it as table-stakes, never tune it per-service unless there is a strong reason". Specifically the proxy advertises HTTP/1.1 to backends, forwards the upgrade and connection headers, and passes the original scheme so backends can build correct URLs.
 
 This is a *concept* to hold rather than a config to copy: when a new service appears to half-work, suspect the proxy configuration before suspecting the service.
 

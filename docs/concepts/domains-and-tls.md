@@ -4,7 +4,7 @@ The homelab uses three distinct zones, each with a different purpose, a differen
 
 ## The three zones
 
-**Internal discovery zone (`home.matagoth.com`).** Container hostnames live here. Names resolve directly to container IP addresses, with no proxy in between. This zone exists so that one container can find another by name, and so that anyone on the LAN can reach services without going through any kind of front door. There is no TLS on this path; it is plain HTTP (or whatever the service speaks natively). The zone is fully managed in this repository, by the Terraform plan under `terraform/dns/`.
+**Internal discovery zone (`home.matagoth.com`).** Container hostnames live here. Names resolve directly to container IP addresses, with no proxy in between. This zone exists so that one container can find another by name, and so that anyone on the LAN can reach services without going through any kind of front door. There is no TLS on this path; it is plain HTTP (or whatever the service speaks natively). The zone is fully managed in this repository, through Terraform.
 
 **LAN-side reverse-proxy zone (`homelab.matagoth.com`).** Names in this zone all resolve to one address: the reverse proxy. The proxy terminates TLS using a wildcard certificate and forwards to the appropriate backend. This zone exists for browsers on the LAN: it is the convenient, encrypted, named way to reach services on the LAN. It is not exposed to the internet, and it is not the canonical name a service uses to find another service. The zone is fully managed in this repository.
 
@@ -22,11 +22,11 @@ The wildcard certificate for the LAN-side zone is renewed by an ACME client runn
 
 ## What is and is not in IaC
 
-Everything about the internal discovery zone and the LAN-side proxy zone — record sets in `terraform/dns/`, proxy configuration in the `nginx_reverse_proxy` Ansible role, certificate renewal in the `certbot` role — is in this repository and applied through the runner.
+Everything about the internal discovery zone and the LAN-side proxy zone — record sets, proxy configuration, certificate renewal — is in this repository and applied through the runner.
 
 The public zone's *DNS records* are managed at the registrar and proxied via Cloudflare. Cloudflare's *route table* — which hostname maps to which tunnel-internal target — is configured by hand in the Cloudflare dashboard. Today only one public route exists, so the codeowner has not found this painful, but it is acknowledged technical debt and a candidate for future IaC. If the set of public routes grows, that work becomes more pressing.
 
-The tunnel *credential* (the long-lived token the tunnel uses to register itself with Cloudflare) is in the homelab's secrets store at `/pve/secrets/` and consumed by the tunnel container at startup. The credential is in IaC; the routing decisions on top of it are not.
+The tunnel *credential* (the long-lived token the tunnel uses to register itself with Cloudflare) is in the homelab's secrets store and handed to the tunnel container when the tunnel is first installed. The credential is in IaC; the routing decisions on top of it are not.
 
 ## Choosing a zone for a new service
 

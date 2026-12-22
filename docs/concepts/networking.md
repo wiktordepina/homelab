@@ -14,8 +14,8 @@ The most important convention is that the container ID is the service's identity
 
 - The container's IP address, by a fixed mapping into the homelab subnet (`10.20.1.<vmid>`).
 - The hostname under the internal DNS zone (`<hostname>.home.matagoth.com`).
-- The file in which the container is declared (`config/lxc/<vmid>.yaml`, named after the VMID).
-- The arguments to the runner-toolbox scripts (`terraform_lxc <vmid>`, `ansible_lxc <vmid>`) that target the container.
+- The file in which the guest is declared (in `config/lxc/` or `config/vm/`, named after the VMID).
+- The argument to every command that targets the guest.
 
 The codeowner treats this rule as rigid because every other convenience in the system depends on it. Knowing the VMID lets you predict everything else about the container without consulting any table. Breaking the mapping does not just inconvenience whoever is operating the homelab; it silently misroutes DNS, monitoring, and the SSH targets that the runner uses to reach containers.
 
