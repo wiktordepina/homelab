@@ -7,7 +7,7 @@ This runbook produces the default. A future variant runbook will cover non-defau
 ## When to do this
 
 - **Bootstrap.** Before the first VM is provisioned in the homelab.
-- **Refresh.** When the upstream cloud image picks up changes worth baking in. Mostly cosmetic, since clones run `apt update && apt upgrade` on first boot anyway.
+- **Refresh.** When the upstream cloud image picks up changes worth baking in. Mostly cosmetic, since the `base` role upgrades every package on the first converge.
 
 If neither applies, do nothing.
 
@@ -17,17 +17,17 @@ A Proxmox VM template at VMID `9000` named `tmpl-debian-13-cloudinit`, on `local
 
 ## Why these choices
 
-- **VMID 9000.** Templates conventionally live in the `9000–9999` range so they do not collide with running guests (`100–599` in this homelab). `9000` is the default template; future variants take `9001`, `9002`, and so on.
-- **Debian 13 generic-cloud.** The LXC fleet runs Debian; matching the OS reduces cognitive load. The `genericcloud` flavour is the right one for KVM (vs `nocloud` for bare-metal, or hypervisor-specific flavours for clouds we are not running).
+- **VMID 9000.** Templates conventionally live in the `9000–9999` range so they do not collide with running guests (`100–699` in this homelab). `9000` is the default template; future variants take `9001`, `9002`, and so on.
+- **Debian 13 generic-cloud.** The LXC fleet runs Debian; matching the OS reduces cognitive load. The `genericcloud` flavour is the right one for KVM (vs `generic`, which carries the full kernel for any hardware, or `nocloud`, which has no cloud-init).
 - **`local-zpool` storage.** Same default as LXC rootfs, so VM disks and LXC rootfs share one ZFS pool.
 - **`virtio-scsi-pci` controller.** Best-performing path for KVM disks; the cloud image works without additional drivers.
 
 ## Procedure
 
-Run on the Proxmox host. SSH from a runner or directly:
+Run on the Proxmox host:
 
 ```bash
-ssh root@192.168.200.100
+./run/pve-ssh
 ```
 
 ### 1. Download the cloud image
@@ -99,20 +99,31 @@ agent: enabled=1
 boot: order=scsi0
 cores: 1
 cpu: host
-ide2: local-zpool:cloudinit
+ide2: local-zpool:vm-9000-cloudinit,media=cdrom
 machine: q35
 memory: 1024
 name: tmpl-debian-13-cloudinit
 net0: virtio,bridge=vmbr1
 ostype: l26
-scsi0: local-zpool:vm-9000-disk-0
+scsi0: local-zpool:base-9000-disk-0,size=3G
 scsihw: virtio-scsi-pci
 serial0: socket
 template: 1
 vga: serial0
 ```
 
-The `template: 1` line confirms the conversion. Clean up the qcow2:
+The `template: 1` line and the disk's new `base-` name confirm the conversion. `meta`, `smbios1` and `vmgenid` lines also appear, and the disk size follows the image.
+
+Nothing else exercises the template until the next VM is built, so test a clone. The ID is a throwaway from the template range:
+
+```bash
+qm clone 9000 9099 --name template-test --full
+qm start 9099
+qm terminal 9099      # expect a login prompt; Ctrl-O to leave
+qm stop 9099 && qm destroy 9099
+```
+
+Clean up the qcow2:
 
 ```bash
 rm /root/debian-13-genericcloud-amd64.qcow2 /root/SHA512SUMS
@@ -123,6 +134,7 @@ rm /root/debian-13-genericcloud-amd64.qcow2 /root/SHA512SUMS
 The standard refresh is drop-and-rebuild:
 
 ```bash
+qm config 9000 | grep -E '^(name: tmpl-debian-13-cloudinit|template: 1)$'   # expect both lines
 qm destroy 9000
 # Then re-run the full procedure from step 1.
 ```
@@ -134,6 +146,7 @@ Keep the name `tmpl-debian-13-cloudinit`: Terraform clones by name, not by VMID.
 ## Removing the template
 
 ```bash
+qm config 9000 | grep -E '^(name: tmpl-debian-13-cloudinit|template: 1)$'   # expect both lines
 qm destroy 9000
 ```
 
@@ -143,6 +156,7 @@ Succeeds as long as no linked clones reference it. This homelab uses full clones
 
 - **Cloud-init scope.** The template ships with no SSH key, no static IP, no hostname. All of that is injected at clone time by the `proxmox_vm_qemu` Terraform resource via cloud-init. Do not bake any of it into the template — every clone would inherit the same identity.
 - **`qemu-guest-agent`.** Debian generic-cloud images include `qemu-guest-agent` preinstalled but **not** enabled — first boot does not start it. The `--agent enabled=1` flag in step 2 only declares the Proxmox-side expectation. Enabling and starting the service is done in the guest by the `base` Ansible role on first apply, gated on `ansible_virtualization_type == "kvm"` so LXCs are unaffected. Once running, it lets Proxmox query the VM for IP discovery, do clean shutdowns, and freeze the filesystem during backups.
+- **Kernel.** The `base` role replaces the cloud kernel with the full Debian kernel on the first converge and reboots the VM.
 - **Full vs linked clones.** Proxmox supports linked clones (clone-on-write from the template's base disk), but this homelab does not use them — they couple every VM's lifecycle to the template's, and the disk savings are negligible at our scale. Clones are full disks unless explicitly overridden.
-- **Image freshness.** First-boot `apt upgrade` (run by cloud-init `package_upgrade: true` on the per-VM clone) catches up to current security state, so a slightly stale template is operationally equivalent to a fresh one. Refresh the template when you want new defaults baked in (newer kernel preinstalled, fewer first-boot upgrades), not as routine maintenance.
+- **Image freshness.** The `base` role upgrades every package on the first converge, which catches up to current security state, so a slightly stale template is operationally equivalent to a fresh one. Refresh the template when you want new defaults baked in (fewer upgrades on the first converge), not as routine maintenance.
 - **Do not run the template.** A running template is harmless to itself but Proxmox refuses to clone while it is running. Leave it stopped.
