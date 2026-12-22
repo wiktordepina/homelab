@@ -129,16 +129,7 @@ qm destroy 9000
 
 Existing VMs that were cloned from `9000` are unaffected because clones in this homelab are full clones — their disks have already diverged from the template's. Only new clones see the rebuilt image.
 
-If a refresh ever has to preserve VMID `9000` exactly (e.g. terraform state references it by ID and you would rather not re-import), replace the disk in place:
-
-```bash
-qm set 9000 --delete scsi0
-qm importdisk 9000 debian-13-genericcloud-amd64.qcow2 local-zpool
-qm set 9000 --scsi0 local-zpool:vm-9000-disk-0
-qm template 9000
-```
-
-Drop-and-rebuild is the default; reach for the in-place path only when there is a specific reason.
+Keep the name `tmpl-debian-13-cloudinit`: Terraform clones by name, not by VMID.
 
 ## Removing the template
 
