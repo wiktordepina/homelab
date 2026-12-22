@@ -101,6 +101,8 @@ def inventory(repo, pve_address):
             if kind == 'lxc' and re.fullmatch(r'6\d\d', vmid):
                 continue
             config = yaml.safe_load(path.read_text())['terraform']
+            if not config.get('start_on_boot', False):
+                continue
             hosts.append({
                 'name': f"{vmid} {config['hostname']}",
                 'address': config['ip_address'].split('/')[0],
@@ -427,7 +429,7 @@ def render(results, image_rows, pin_rows, now):
         lines += [f"- {r['name']} ({r['address']}): {r['error']}" for r in unreachable]
         lines.append('')
 
-    lines += [f'Not probed: apply runners ({NOT_PROBED}), which the fleet key cannot reach.', '']
+    lines += [f'Not probed: apply runners ({NOT_PROBED}), which the fleet key cannot reach, and guests with `start_on_boot: false`.', '']
 
     return '\n'.join(lines), summary, digest(drift, image_rows, behind, unreachable)
 
