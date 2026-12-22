@@ -61,7 +61,7 @@ The **read denials** cover the forge token, SSH keys, Claude Code's own credenti
 
 The host is fenced in both directions. The role depends on [egress_proxy](../egress_proxy/README.md), as the CI runners do, and adds an inbound table of its own.
 
-**Enforcing.** `claude_workstation_egress_enforce` is `true`, with an allowlist built from what the workstation did in observation mode: Claude Code's API, login and updates, the uv, mise and npm toolchains and their registries, GitHub for mait-code and released binaries, and Hugging Face for mait-code's embedding model. A name off the list is refused, and the refusal shows as `TCP_DENIED` in squid's log. Widening it, and rebuilding the record for a new kind of work, are in the runbook ([post-deploy-setup](../../../docs/runbooks/post-deploy-setup.md#5-the-egress-fence)). With enforcement off, only PVE's own address is closed.
+**Enforcing.** `claude_workstation_egress_enforce` is `true`, with an allowlist built from what the workstation did in observation mode: Claude Code's API, login and updates, the uv, mise and npm toolchains and their registries, GitHub for mait-code and released binaries, and Hugging Face for mait-code's embedding model. A name off the list is refused, and the refusal shows as `TCP_DENIED` in squid's log. Widening it, and rebuilding the record for a new kind of work, are in the runbook ([post-deploy setup](../../../docs/runbooks/post-deploy/claude-code-workstation.md#5-the-egress-fence)). With enforcement off, only PVE's own address is closed.
 
 **Out.** Squid on `127.0.0.1:3128` is the agent's only way out, and it decides by name. The proxy variables are set in the managed settings' `env` (for Claude Code and every command a session runs) and at the top of the agent's `.bashrc` (for SSH shells). A program that ignores them is refused rather than let round the proxy. Beyond that:
 
@@ -147,7 +147,7 @@ tmux -L <project> attach
 
 ## Rotating the forge token
 
-Mint a new token and replace `MATABOT_FORGE_TOKEN` in `/pve/secrets/claude_workstation.sh` (see [post-deploy-setup](../../../docs/runbooks/post-deploy-setup.md#claude-code-workstation)). Then, on the host, remove fj's key store so the next converge writes the new token there too:
+Mint a new token and replace `MATABOT_FORGE_TOKEN` in `/pve/secrets/claude_workstation.sh` (see [post-deploy setup](../../../docs/runbooks/post-deploy/claude-code-workstation.md#1-mint-the-bots-forge-token)). Then, on the host, remove fj's key store so the next converge writes the new token there too:
 
 ```bash
 ./run/host-ssh 218 'rm /home/agent/.local/share/forgejo-cli/keys.json'

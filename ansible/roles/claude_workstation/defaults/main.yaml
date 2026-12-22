@@ -168,7 +168,7 @@ claude_workstation_managed_settings:
             timeout: 60
             async: true
 
-# Built from the observation record (post-deploy-setup, step 5): a few days of
+# Built from the observation record (post-deploy runbook, step 5): a few days of
 # sessions, plus the installers and a mise/uv/npm workflow run as the agent in a
 # throwaway home. Squid's access log shows what is refused from here on.
 claude_workstation_egress_enforce: true

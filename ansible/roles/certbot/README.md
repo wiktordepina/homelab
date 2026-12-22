@@ -56,4 +56,4 @@ After role deployment, generate certificates:
 
 ## Notes
 
-See [CREATE_WILDCARD_SSL_CERT.md](../../../docs/CREATE_WILDCARD_SSL_CERT.md) for detailed certificate generation instructions.
+See the [wildcard certificate runbook](../../../docs/runbooks/rotate-wildcard-cert.md) for renewal, diagnosis and first-time issuance.

@@ -48,4 +48,4 @@ SearXNG reports a failing engine, and one with a missing or rejected key, only a
 
 ## Secrets
 
-`/pve/secrets/ariel.sh` on the apply runner exports `ARIEL_FORGE_TOKEN`, `ARIEL_LITELLM_KEY`, `ARIEL_SEARXNG_SECRET` and `ARIEL_BRAVE_API_KEY`. How each is made, and how the Brave key is rotated, is in the [post-deploy-setup runbook](../../../docs/runbooks/post-deploy-setup.md#ariel).
+`/pve/secrets/ariel.sh` on the apply runner exports `ARIEL_FORGE_TOKEN`, `ARIEL_LITELLM_KEY`, `ARIEL_SEARXNG_SECRET` and `ARIEL_BRAVE_API_KEY`. How each is made, and how the Brave key is rotated, is in the [ariel post-deploy runbook](../../../docs/runbooks/post-deploy/ariel.md).

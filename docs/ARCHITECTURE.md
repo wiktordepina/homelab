@@ -107,5 +107,5 @@ Procedures. Read these to perform a specific operation.
 - [Patch sweep](runbooks/patch-sweep.md) — acting on the weekly patch-drift report: converges, pin bumps, restart debt and PVE kernel reboots, host by host.
 - [Prune old PVE kernels](runbooks/prune-pve-kernels.md) — removing old kernels, their headers and NVIDIA modules from the PVE host, with the guards that keep `proxmox-ve` installed.
 - [Upgrade Jellyfin across a major version](runbooks/upgrade-jellyfin.md) — backup, plugin removal and an uninterrupted first start around the converge; rebuilding 204 onto a new Debian release with its state restored.
-- [Post-deploy service setup](runbooks/post-deploy-setup.md) — manual steps that cannot be expressed in IaC.
+- [Post-deploy service setup](runbooks/post-deploy-setup.md): manual steps that cannot be expressed in IaC, one page per service.
 - [Troubleshooting](runbooks/troubleshooting.md) — common failure modes and where to look first.

@@ -46,4 +46,4 @@ One line per upload, with the result, the trigger and the snapshot id:
 
 ## Secrets
 
-`/pve/secrets/moebius.sh` on the apply runner exports `MOEBIUS_FORGE_TOKEN`, `MOEBIUS_WRITE_TOKEN` and `MOEBIUS_READ_TOKEN`. How each is made is in the [post-deploy-setup runbook](../../../docs/runbooks/post-deploy-setup.md#moebius).
+`/pve/secrets/moebius.sh` on the apply runner exports `MOEBIUS_FORGE_TOKEN`, `MOEBIUS_WRITE_TOKEN` and `MOEBIUS_READ_TOKEN`. How each is made is in the [moebius post-deploy runbook](../../../docs/runbooks/post-deploy/moebius.md).
