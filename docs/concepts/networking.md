@@ -10,14 +10,14 @@ Containers attach to the homelab subnet via a Proxmox bridge. The bridge configu
 
 ## VMID is identity
 
-The most important convention is that the container ID is the service's identity. The same number determines:
+The most important convention is that the guest's ID is the service's identity. Containers and VMs share one VMID space, and the rule is the same for both. The same number determines:
 
-- The container's IP address, by a fixed mapping into the homelab subnet (`10.20.1.<vmid>`).
+- The guest's IP address, by a fixed mapping into the homelab subnet (`10.20.1.<vmid>`).
 - The hostname under the internal DNS zone (`<hostname>.home.matagoth.com`).
 - The file in which the guest is declared (in `config/lxc/` or `config/vm/`, named after the VMID).
 - The argument to every command that targets the guest.
 
-The codeowner treats this rule as rigid because every other convenience in the system depends on it. Knowing the VMID lets you predict everything else about the container without consulting any table. Breaking the mapping does not just inconvenience whoever is operating the homelab; it silently misroutes DNS, monitoring, and the SSH targets that the runner uses to reach containers.
+The codeowner treats this rule as rigid because every other convenience in the system depends on it. Knowing the VMID lets you predict everything else about the guest without consulting any table. Breaking the mapping does not just inconvenience whoever is operating the homelab; it silently misroutes DNS, monitoring, and the SSH targets that the runner uses to reach guests.
 
 A small number of infrastructure containers (the internal nameserver, the reverse proxy) sit at addresses that are deliberately memorable rather than VMID-derived. These are the only exceptions; they are baked into the fabric and not expected to grow in number.
 

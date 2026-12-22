@@ -1,6 +1,6 @@
 # External hosts
 
-Almost every workload in the homelab is an LXC container on the Proxmox host, declared and reconciled by the two control planes that own the LXC fleet. A small number of workloads cannot fit that model, because they need hardware the Proxmox host does not have or cannot expose meaningfully: a Bluetooth radio, GPIO pins, USB peripherals tied to a particular physical location, sensors and actuators wired into the room they observe.
+Almost every workload in the homelab is a guest on the Proxmox host, an LXC container or a VM, declared and reconciled by the two control planes that own the fleet. A small number of workloads cannot fit that model, because they need hardware the Proxmox host does not have or cannot expose meaningfully: GPIO pins, USB peripherals tied to a particular physical location, sensors and actuators wired into the room they observe.
 
 These workloads run on *external hosts* — physical machines outside the Proxmox host that this repository still configures, just through a thinner control plane than the LXC fleet uses. This document explains why the carve-out exists, what the homelab manages on those hosts and what it does not, and how an external host differs from an LXC in the operator's mental model.
 
@@ -8,11 +8,20 @@ For the schema describing an individual external host, see [reference/external-h
 
 ## Why the carve-out exists
 
-The homelab's first principle is that VMID is identity: every service is an LXC, and the container ID determines its address, its hostname, and its place in the operator's model. That principle assumes the Proxmox host can host the workload. When it cannot — because the workload depends on hardware that is not present in or sensibly attachable to the Proxmox host — the alternative is a separate physical machine.
+The homelab's first principle is that VMID is identity: every service is a guest on the Proxmox host, and its ID determines its address, its hostname, and its place in the operator's model. That principle assumes the Proxmox host can host the workload. When it cannot — because the workload depends on hardware that is not present in or sensibly attachable to the Proxmox host — the alternative is a separate physical machine.
 
-The codeowner could in principle add the missing hardware to the Proxmox host (a Bluetooth dongle, a GPIO breakout) and use device passthrough to expose it to a container. That would preserve the VMID-as-identity model but at the cost of introducing fragile device-passthrough configuration to the hypervisor for the sake of a single container. For workloads that are unambiguously edge-shaped — radios, room-local sensors, things with cables that run to physical objects — a small dedicated machine is operationally simpler and cheaper to reason about.
+Needing hardware is not enough on its own. A USB device can be plugged into the Proxmox host and passed through to a VM, which keeps the VMID-as-identity model and needs no second machine; see [reference/vm-schema](../reference/vm-schema.md). What is left for an external host is work tied to a place or a board: GPIO pins, sensors wired into a room, things with cables that run to physical objects. For those, a small dedicated machine is simpler and cheaper to reason about.
 
-External hosts are therefore an acknowledged exception to the LXC-fleet model, not an oversight. They exist because some workloads belong on hardware that is not the hypervisor.
+External hosts are therefore an acknowledged exception to the fleet model, not an oversight. They exist because some workloads belong on hardware that is not the hypervisor.
+
+| | LXC | VM | External host |
+|---|---|---|---|
+| **Choose it when** | Nothing forces otherwise | It needs its own kernel or a USB device | It needs a physical location or board-level pins |
+| **Identity** | VMID | VMID | Hostname |
+| **Address** | Follows from the VMID | Follows from the VMID | Set by hand, recorded here |
+| **Created by** | Terraform | Terraform | You, by hand |
+| **Configured by** | Ansible | Ansible | Ansible |
+| **Extra cost** | None | More memory, slower boot | Another machine to power, patch and replace |
 
 ## What the homelab manages on an external host
 
@@ -52,4 +61,4 @@ The LXC fleet model is the right answer for the vast majority of workloads. LXCs
 - Manual bootstrap that bypasses the IaC discipline the rest of the homelab maintains.
 - A second deployment model in CI, with its own workflow and its own moving parts to keep working.
 
-The model is therefore not a recommendation to spread workloads across many machines. It is an acknowledgement that some workloads cannot live on the hypervisor, and a way to keep their configuration in the same repository and under the same conventions as everything else. When in doubt, the answer is an LXC; an external host is reached for when the hardware leaves no other choice.
+The model is therefore not a recommendation to spread workloads across many machines. It is an acknowledgement that some workloads cannot live on the hypervisor, and a way to keep their configuration in the same repository and under the same conventions as everything else. When in doubt, the answer is an LXC, then a VM; an external host is reached for when the hardware leaves no other choice.
