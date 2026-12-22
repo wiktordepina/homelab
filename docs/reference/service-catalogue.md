@@ -8,6 +8,13 @@ Three consumers read it, and none of them keeps its own copy:
 - **The reverse proxy role** renders one server block per entry, terminating TLS and forwarding to the entry's backend.
 - **The index dashboard** renders one tile per entry, grouped by the categories the file declares.
 
+```mermaid
+flowchart LR
+    F["config/services.yaml"] -- "DNS, on merge" --> D["DNS record<br/>name points at the proxy"]
+    F -- "dispatch 110" --> P["Proxy server block<br/>TLS, allow list, upstream"]
+    F -- "dispatch 205" --> T["Dashboard tile<br/>title, icon, category"]
+```
+
 Adding a service is therefore a single edit. This is a deliberate consequence of the lockstep principle: the failure mode the catalogue removes is the half-published service that resolves but does not proxy, or proxies but never appears on the index.
 
 One edit still takes three applies. Merging applies the DNS record; the proxy and the dashboard wait for a dispatch, one after the other:

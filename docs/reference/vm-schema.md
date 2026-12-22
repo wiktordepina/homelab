@@ -21,6 +21,19 @@ Identity fields (VMID, hostname, IP, nameserver) follow the same rules as LXCs: 
 
 Resource fields cover CPU sockets and cores, memory, and the rootfs disk size. Defaults are sized for a small Linux daemon (1 socket, 1 core, 1 GiB RAM, 8 GiB disk); override per-VM where the workload needs more.
 
+| Key under `terraform:` | VM default | Compared with an LXC |
+|---|---|---|
+| `vmid`, `hostname`, `ip_address` | required | Same |
+| `nameserver`, `gateway`, `network_bridge`, `storage` | same as LXC | Same |
+| `cpu_core_count`, `cpu_socket_count` | `1`, `1` | LXC default is 4 cores; no sockets |
+| `memory` | `1024` | LXC default is `2048`; VMs have no `swap` key |
+| `rootfs_size` | `8G` | LXC default is `20G` |
+| `start_on_boot` | `false` | Same |
+| `template` | `tmpl-debian-13-cloudinit` | Replaces `ostemplate` |
+| `usb_passthrough` | none | VM only, one entry at most |
+| `extra_networks` | none | `bridge` and `tag` only |
+| `hwaddr`, `mount_points`, `unprivileged` | not available | LXC only |
+
 The clone source defaults to `tmpl-debian-13-cloudinit` (VMID 9000, see the [build-vm-template runbook](../runbooks/build-vm-template.md)). Override `template` only when a workload genuinely needs a different base image; building the alternative template is itself a one-off procedure that has to happen first.
 
 ## Cloud-init

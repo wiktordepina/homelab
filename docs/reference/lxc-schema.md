@@ -14,6 +14,25 @@ A container file has up to three top-level sections:
 
 The three top-level keys are `terraform:`, `pve_extra:`, and `ansible:`. A file with only the provisioning section produces a bare container. A file without a configuration section is well-formed but rarely useful — the container exists but is not configured.
 
+```yaml
+terraform:                 # Terraform: shape on Proxmox
+  vmid: 254
+  hostname: example
+  ip_address: 10.20.1.254/16
+  memory: 1024
+  start_on_boot: true
+
+pve_extra:                 # Ansible, on the Proxmox host: raw config lines
+  - mp0: /zpool/example,mp=/mnt/example,backup=0
+
+ansible:                   # Ansible, in the container
+  roles:
+    - base                 # bare role name
+    - role: example        # role with overrides
+      vars:
+        example_token: "{{ lookup('ansible.builtin.env', 'EXAMPLE_TOKEN') }}"
+```
+
 ## Provisioning fields
 
 The provisioning section names the container and declares its resources and network attachment. The required fields express identity (the VMID, hostname, address, and upstream resolver) and the resource envelope (CPU, memory, swap, root filesystem size). Optional fields cover behaviour at host boot, the privileged-versus-unprivileged choice, and any additional mount points beyond the root filesystem.
