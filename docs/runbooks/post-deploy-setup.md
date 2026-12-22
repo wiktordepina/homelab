@@ -99,7 +99,7 @@ If the Bridge does not appear in auto-discovery, add it manually using its LAN I
 Prometheus is not yet wired to scrape HA. When you want to enable it:
 
 1. In HA: **Profile (bottom-left) → Security → Long-lived access tokens → Create token**. Name it `prometheus`. Copy the token (only shown once).
-2. Store the token on the Proxmox host: append `export HA_PROM_TOKEN='<token>'` to `/pve/secrets/homeassistant.sh`.
+2. Store the token on the Proxmox host: append `export HA_PROM_TOKEN='<token>'` to `/zpool/secrets/homeassistant.sh`, mode `0644`.
 3. Add to `ansible/roles/prometheus/files/prometheus.yaml`:
    ```yaml
    - job_name: homeassistant

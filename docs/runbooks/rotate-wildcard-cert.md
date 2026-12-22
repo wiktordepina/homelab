@@ -10,7 +10,7 @@ For the design context — which zone this certificate covers, why TLS terminate
 
 The certificate-renewal mechanism is wired up by the `certbot` and `nginx_reverse_proxy` Ansible roles when LXC 110 is configured. If LXC 110 has been provisioned but configuration has not run successfully, this runbook does not apply yet; run `ansible_lxc 110` first.
 
-The renewal mechanism uses a Cloudflare API token for the DNS-01 challenge against the public zone. The token is one of the homelab's secrets, lives in `/pve/secrets/` on the host, and is mounted into the runner. If renewal is failing because of a credential problem, the fix is to refresh the token there, not to change anything inside the proxy container.
+The renewal mechanism uses a Cloudflare API token for the DNS-01 challenge against the public zone. The token is one of the homelab's secrets, `CLOUDFLARE_API_TOKEN` in `/zpool/secrets/cloudflare.sh` on PVE, and is mounted into the runner. If renewal is failing because of a credential problem, the fix is to refresh the token there, not to change anything inside the proxy container.
 
 ## Diagnose first
 
@@ -64,7 +64,7 @@ If certbot cannot create the challenge record, the Cloudflare token is wrong, ex
 
 Limit the token to the public zone (`matagoth.com`).
 
-Update the secrets file on the Proxmox host so the runner picks it up next apply. The credentials file inside the container is at `/opt/certbot/cloudflare.ini` and looks like this:
+Set `CLOUDFLARE_API_TOKEN` in `/zpool/secrets/cloudflare.sh` on PVE and keep the file `0644`, or the runner cannot read it. The credentials file inside the container is at `/opt/certbot/cloudflare.ini` and looks like this:
 
 ```ini
 dns_cloudflare_api_token = your-api-token-here
@@ -76,7 +76,7 @@ Set restrictive permissions when creating it by hand:
 chmod 600 /opt/certbot/cloudflare.ini
 ```
 
-Re-run `ansible_lxc 110` to push the credential file into the container, then re-run renewal. Insufficient scope is a recurring trap: a token with only `Zone → Zone → Read` cannot create the challenge record and produces a credential error indistinguishable from a wrong token.
+Converge 110 to push the credential file into the container (`gh workflow run _lxc.yml --ref main -f vmid="110 - nginx" -f tf_action=apply`), then re-run renewal. Insufficient scope is a recurring trap: a token with only `Zone → Zone → Read` cannot create the challenge record and produces a credential error indistinguishable from a wrong token.
 
 ### Rate limit
 

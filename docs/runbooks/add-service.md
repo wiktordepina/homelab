@@ -24,7 +24,7 @@ A new LXC service touches the following layers. All of them belong in one commit
 4. **Service catalogue entry**, if the service has a browser UI. Add one entry to `config/services.yaml`. That single entry produces the public zone record, the proxy server block, and the tile on the index dashboard — there is no second or third place to edit. The schema is in [reference/service-catalogue](../reference/service-catalogue.md); see [concepts/reverse-proxy](../concepts/reverse-proxy.md) for what the proxy expects of a backend and which classes of service have known footguns.
 5. **Monitoring scrape**, if the service exposes metrics. Add a scrape entry under the `prometheus` role pointing the metrics collector at the service's address.
 6. **CI matrix and dispatch dropdown.** Add the new VMID to the deploy workflow's matrix in `.github/workflows/homelab_iac.yml` so routine applies include it, and add an `<vmid> - <hostname>` entry to the `workflow_dispatch.vmid.options` list in `.github/workflows/_lxc.yml` (or `_vm.yml` for a VM) so manual dispatch picks the right host without a lookup. Lint enforces 1:1 between the YAML files and the dropdown — drift fails CI.
-7. **Secrets**, if the service needs them. Add the credentials to `/pve/secrets/` on the host in the same shell-script form as the others, and reference them from the role's variables (via `lookup('ansible.builtin.env', '<NAME>')`) or from a templated environment value in the relevant compose file.
+7. **Secrets**, if the service needs them. Add the credentials on PVE (see [Adding a secret](#adding-a-secret)), and reference them from the role's variables (via `lookup('ansible.builtin.env', '<NAME>')`) or from a templated environment value in the relevant compose file.
 
 Anything genuinely service-specific that you would need to know later — credentials it needs, manual steps after first apply, idiosyncratic upstream behaviour — is captured either in the role's notes or in the [post-deploy-setup runbook](post-deploy-setup.md).
 
@@ -264,6 +264,25 @@ gh workflow run _lxc.yml --ref main -f vmid="205 - dockerhost" -f tf_action=appl
 ```
 
 If the stack publishes a UI, also add internal DNS and a `config/services.yaml` entry, then dispatch `_dns.yml`, `110 - nginx` for the proxy and `205 - dockerhost` for the dashboard, all with `apply`. The host's own address is the `upstream`, on whatever port the stack publishes.
+
+## Adding a secret
+
+Secrets are edited on PVE, in `/zpool/secrets/`. The runner sees the same files at `/pve/secrets/`. Use one file per logical credential, before the first converge that needs it. From the laptop, without the value reaching the shell history:
+
+```bash
+read -rs -p 'Value: ' v; echo
+printf '%s\n' "$v" | ./run/pve-ssh 'read -r v && printf "export <NAME>=%q\n" "$v" >> /zpool/secrets/<file>.sh && chmod 0644 /zpool/secrets/<file>.sh'
+unset v
+
+# Shows the variable names and the mode, never the values
+./run/pve-ssh 'cut -d= -f1 /zpool/secrets/<file>.sh; stat -c %a /zpool/secrets/<file>.sh'
+# export <NAME>
+# 644
+```
+
+The mode has to be `0644`. The runner is unprivileged, so a `0600` file is invisible to it and fails exactly like a missing one.
+
+Then reference it with `lookup('ansible.builtin.env', '<NAME>')`, assert in the role that it is not empty, and note in the role's README what it is for and how it is rotated. To rotate it, replace the line and converge every guest that uses it.
 
 ## Verifying the service is done
 
