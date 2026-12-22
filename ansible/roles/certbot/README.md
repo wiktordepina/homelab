@@ -11,6 +11,7 @@ This role installs certbot with Cloudflare DNS plugin for obtaining and renewing
 - Installs certbot in virtual environment
 - Configures Cloudflare DNS plugin
 - Sets up automatic renewal
+- Installs a deploy hook that reloads nginx after each renewal
 
 ## Requirements
 
