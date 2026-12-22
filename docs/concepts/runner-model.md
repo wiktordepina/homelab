@@ -18,9 +18,9 @@ The distinction from CI runners is deliberate as well. They hold no credentials,
 
 ## The toolbox image
 
-The toolbox is a single container image that bundles every tool the homelab needs: Terraform, Ansible with the required collections, the linting tools, and the small wrapper scripts (`runner-toolbox/scripts/`) that compose them into the control-plane operations.
+The toolbox is a single container image that bundles every tool the homelab needs: Terraform, Ansible with the required collections, the linting tools, and the small wrapper scripts that compose them into the control-plane operations.
 
-The image is built on the runner itself, from the `runner-toolbox/` sources in this repository. The codeowner deliberately does not push it to a registry. The reasons:
+The image is built on the runner itself, from sources in this repository. The codeowner deliberately does not push it to a registry. The reasons:
 
 - **No public attack surface.** The image contains nothing secret, but publishing it would invite questions about supply-chain trust that the homelab does not need to answer.
 - **No version drift.** The image that built last week does not need to be hunted down. A fresh build from the current commit is always the right artefact.
@@ -32,7 +32,7 @@ The image a job runs is always the one built from the commit it is applying. Eac
 
 There is a sharp line between operations that need state and secrets and operations that do not.
 
-**Lint** (invoked via `./run/lint`) is read-only: it parses YAML, validates Terraform syntax, runs the Ansible playbook syntax checker, and checks formatting. It needs neither secrets nor state, only the source tree. It runs on a developer machine (against a locally built toolbox image) and on every CI push via `.github/workflows/lint.yml`, where it uses a GitHub-hosted runner rather than the apply runner: a pushed branch should never execute code on the machine that holds the secrets. It is fast, safe, and deliberately the only thing developers have access to locally.
+**Lint** (invoked via `./run/lint`) is read-only: it parses YAML, validates Terraform syntax, runs the Ansible playbook syntax checker, and checks formatting. It needs neither secrets nor state, only the source tree. It runs on a developer machine (against a locally built toolbox image) and on every CI push, where it uses a GitHub-hosted runner rather than the apply runner: a pushed branch should never execute code on the machine that holds the secrets. It is fast, safe, and deliberately the only thing developers have access to locally.
 
 **Apply** (invoked via `./run/execute_runner`) is mutating: it reaches out to Proxmox, opens SSH connections to containers, writes Terraform state, talks to upstream APIs. It needs secrets and state, so it runs only on the runner.
 
@@ -40,9 +40,9 @@ The split is the codeowner's answer to "how do I get a fast feedback loop withou
 
 ## How an apply is composed
 
-When the runner applies changes, it runs a workflow that invokes one or more of the control-plane operations listed in [ARCHITECTURE](../ARCHITECTURE.md#the-control-planes): provisioning and configuration for each kind of guest, DNS, and the Proxmox host. Each is a small wrapper script under `runner-toolbox/scripts/` that pulls the relevant inputs from the per-container YAML or its equivalent, runs the right tool against the right state file, and returns a status.
+When the runner applies changes, it runs a workflow that invokes one or more of the control-plane operations listed in [ARCHITECTURE](../ARCHITECTURE.md#the-control-planes): provisioning and configuration for each kind of guest, DNS, and the Proxmox host. Each is a small wrapper script that pulls the relevant inputs from the per-container YAML or its equivalent, runs the right tool against the right state file, and returns a status.
 
-One workflow can dispatch every guest and DNS together, but nothing orders them against each other, and the Proxmox host is always separate. Lockstep across them is your responsibility, guided by the workflow definitions in `.github/workflows/` and the [add-service runbook](../runbooks/add-service.md). This is a deliberate choice by the codeowner: each operation is comprehensible on its own, and you stay in control of the order.
+One workflow can dispatch every guest and DNS together, but nothing orders them against each other, and the Proxmox host is always separate. Lockstep across them is your responsibility, guided by the workflow definitions and the [add-service runbook](../runbooks/add-service.md). This is a deliberate choice by the codeowner: each operation is comprehensible on its own, and you stay in control of the order.
 
 ## Why one runner is enough
 

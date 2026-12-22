@@ -6,9 +6,9 @@ This document expands on the orientation in [ARCHITECTURE](../ARCHITECTURE.md). 
 
 The system reconciles itself in three layers, applied in sequence by you when running the wrapper by hand, or by a workflow you dispatch after merging.
 
-**The container exists.** A Terraform plan under `terraform/lxc/`, parameterised by a single per-container YAML in `config/lxc/`, asks the Proxmox provider to create or shape an LXC container. This is provisioning: container ID, hostname, resources, mounts, network attachment. It is idempotent — the second apply is a no-op unless the YAML changed.
+**The container exists.** A Terraform plan, parameterised by a single per-container YAML in `config/lxc/`, asks the Proxmox provider to create or shape an LXC container. This is provisioning: container ID, hostname, resources, mounts, network attachment. It is idempotent — the second apply is a no-op unless the YAML changed.
 
-**The container is configured.** Once the container exists and is reachable, Ansible runs the roles declared in the same YAML, in the order they are listed. Roles live under `ansible/roles/`. This is configuration: package installation, service files, role-specific variables, anything that has to happen *inside* the container to make it useful. Roles are idempotent and re-runnable.
+**The container is configured.** Once the container exists and is reachable, Ansible runs the roles declared in the same YAML, in the order they are listed. This is configuration: package installation, service files, role-specific variables, anything that has to happen *inside* the container to make it useful. Roles are idempotent and re-runnable.
 
 **Cross-cutting concerns are wired up.** A new container is invisible to the rest of the homelab until it is named in DNS, fronted by the reverse proxy if appropriate, scraped by monitoring, and deployed by CI. Each of these touches a different artefact and each must be edited in lockstep with the container itself. See [service-lifecycle](service-lifecycle.md).
 
