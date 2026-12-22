@@ -15,6 +15,26 @@ An external-host file has up to four top-level sections:
 
 The top-level keys are `identity:`, `manually_provisioned:`, `ansible:`, and `notes:`. A file with only the identity section is well-formed but rarely useful — the host is named but no configuration is applied to it.
 
+```yaml
+identity:
+  hostname: <hostname>                    # for the reader
+  fqdn: <hostname>.home.matagoth.com      # for the reader
+  ip: <address>                           # read by Ansible and the patch report
+  ssh_user: root                          # read by Ansible and the patch report
+
+manually_provisioned:                     # for the reader
+  - operating_system
+  - network_configuration
+  - ssh_authorized_keys
+
+ansible:                                  # read by Ansible
+  roles:
+    - base
+
+notes: |                                  # for the reader
+  Where the machine is and why it exists.
+```
+
 ## Identity fields
 
 The identity section names the host on the network. The required fields express the hostname (used as the file name, the inventory key, and the short DNS record), the FQDN on the internal discovery zone, the target IP address, and the SSH user the runner uses.

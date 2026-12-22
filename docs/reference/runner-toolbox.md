@@ -45,6 +45,19 @@ Invoking `./run/execute_runner` from a developer machine is unsupported by desig
 
 `./run/execute_runner` exposes a small set of operations, each corresponding to a single concern. They are independent; you run them in the appropriate order for the task at hand.
 
+| Operation | Arguments | Reads | Changes |
+|---|---|---|---|
+| `terraform_lxc` | `<vmid> <action>` | `config/lxc/<vmid>.yaml` | The container on Proxmox |
+| `ansible_lxc` | `<vmid>` | `config/lxc/<vmid>.yaml` | The container, and its Proxmox config if `pve_extra` is set |
+| `terraform_vm` | `<vmid> <action>` | `config/vm/<vmid>.yaml` | The VM on Proxmox |
+| `ansible_vm` | `<vmid>` | `config/vm/<vmid>.yaml` | The VM |
+| `ansible_external_host` | `<hostname>` | `config/external-hosts/<hostname>.yml` | The external host |
+| `terraform_dns` | `<action>` | `terraform/dns/`, `config/services.yaml` | Internal DNS records |
+| `ansible_pve` | none | `config/pve/playbook.yaml` | The Proxmox host |
+| `patch_report` | `<run-url>` | `config/`, every probed host | Nothing; posts to ntfy |
+
+`<action>` is `plan`, `apply`, `plan_destroy` or `destroy`. The two plan actions change nothing.
+
 **Per-LXC provisioning** (`terraform_lxc <vmid> <plan|apply|destroy>`). Plan or apply the Terraform configuration under `terraform/lxc/` that creates and shapes one container, identified by VMID. The plan action is read-only and is the right way to preview changes; apply mutates Proxmox.
 
 **Per-LXC configuration** (`ansible_lxc <vmid>`). Run the Ansible roles declared in `config/lxc/<vmid>.yaml`, in order. This assumes the container already exists and is reachable.
