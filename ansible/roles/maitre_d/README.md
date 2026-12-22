@@ -106,4 +106,4 @@ maitred listens on the workstation's address, port `claude_workstation_service_p
 
 ## After the first converge
 
-Set the web UI password and mint the MCP clients' tokens: [post-deploy-setup](../../../docs/runbooks/post-deploy-setup.md#7-maitre-d).
+Set the web UI password and mint the MCP clients' tokens: [post-deploy-setup](../../../docs/runbooks/post-deploy/claude-code-workstation.md#7-maitre-d).

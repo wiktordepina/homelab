@@ -38,7 +38,7 @@ forgejo_runners: []
 
 # The account whose token workflows use for the things the automatic per-job token
 # cannot do. Its token is minted by hand and lives as an Actions secret on the forge,
-# not in this repository — see docs/runbooks/post-deploy-setup.md.
+# not in this repository — see docs/runbooks/post-deploy/forgejo.md.
 forgejo_ci_user: forge-ci
 forgejo_ci_email: forge-ci@home.matagoth.com
 
