@@ -39,7 +39,6 @@ on:
           - 211 - n8n
           - 212 - mosquitto
           - 213 - netalertx
-          - 215 - netbox
           - 216 - forge
           - 219 - ariel
           - 220 - moebius
