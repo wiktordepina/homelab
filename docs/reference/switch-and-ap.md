@@ -23,6 +23,21 @@ Three VLAN tags are in use across this fabric. The upstream router defines them;
 
 The DMZ subnet (`10.20.0.0/16`, where the LXC fleet lives) and the DIRECT subnet (`10.100.0.0/16`, the wired desktop) do not traverse this switch. DMZ is a direct cable from the Proxmox host's `enp100s0` to OPNsense `igc1`; DIRECT is a direct cable from a workstation to OPNsense `igc2`.
 
+```mermaid
+flowchart LR
+    R["OPNsense"]
+    S["Managed switch"]
+    AP["Access point"]
+    PVE["Proxmox host"]
+    R -- "igc0 to port 8<br/>VLAN 1 native, 10 and 50 tagged" --- S
+    S -- "port 1<br/>VLAN 1 native, 10 and 50 tagged" --- AP
+    S -- "port 7 to eno1<br/>VLAN 1, management" --- PVE
+    S -- "port 6 to enp99s0<br/>VLANs 1, 10, 50 tagged" --- PVE
+    S -- "ports 2 and 4<br/>VLAN 50 untagged" --- IOT["Wired IOT devices"]
+    R -- "igc1 to enp100s0<br/>DMZ, no switch" --- PVE
+    R -- "igc2<br/>DIRECT, no switch" --- D["Wired desktop"]
+```
+
 ## Port mapping
 
 | Port | PoE | Connected device | Role |

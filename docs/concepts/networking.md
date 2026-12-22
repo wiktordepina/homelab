@@ -25,10 +25,12 @@ A small number of infrastructure containers (the DNS filter, the reverse proxy) 
 
 The VMID space is partitioned by purpose, not by allocation. The ranges are conventions, not enforced limits.
 
-- **`100–199`** is reserved for **infrastructure** containers — services that other services depend on, such as DNS filtering and the reverse proxy.
-- **`200–499`** is reserved for **applications** — the services that exist for their own sake.
-- **`500–599`** is reserved for **CI runners** — the executors that run other repositories' workflows and hold no credentials.
-- **`600–699`** is reserved for **apply runners** — the executors that run the applies themselves, with the secrets and state mounted in.
+| Range | Purpose | Address | Holds credentials |
+|---|---|---|---|
+| `100-199` | **Infrastructure** that other services depend on, such as DNS filtering and the reverse proxy | Memorable, set by hand | Its own only |
+| `200-499` | **Applications**, the services that exist for their own sake | Offset from the VMID | Its own only |
+| `500-599` | **CI runners**, which run other repositories' workflows | Own subnet, by position in the range | None of the homelab's |
+| `600-699` | **Apply runners**, which run the applies themselves | Own subnet, by position in the range | All secrets and state |
 
 The two kinds of runner are split because they hold different trust. A number that says which kind it is says what the container can reach, without anyone having to check.
 
@@ -43,6 +45,14 @@ Guests send every lookup to the upstream router's resolver. The router answers e
 The two halves fail differently. If the internal nameserver is down, homelab names stop resolving and external names carry on. If the router's resolver is down, nothing resolves. The codeowner accepts both risks and keeps each piece simple.
 
 The Proxmox host uses the router's resolver as well, so it sees the same names as the guests. It does not depend on any guest for this: with the internal nameserver down, the host loses homelab names and nothing else.
+
+```mermaid
+flowchart LR
+    G["Guests"] -- "every lookup" --> R["Router's resolver"]
+    H["Proxmox host"] -- "every lookup" --> R
+    R -- "internal zones" --> N["Internal nameserver"]
+    R -- "everything else" --> I["The internet"]
+```
 
 ## Traffic flow at a glance
 
