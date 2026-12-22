@@ -16,19 +16,16 @@ The mitigation is a checklist that names every layer. The checklist is the runbo
 
 A new service typically requires changes across the following layers. Each is described conceptually here; the runbook gives the procedural detail.
 
-**Guest declaration.** A YAML file named after the VMID, in `config/lxc/` or `config/vm/`, declaring the guest's resources, mounts, and the Ansible roles that should configure it. This is the bridge between the two control planes; everything else either feeds into it or follows from it. A stack on a shared host has none of its own: it is an entry in its host's file.
-
-**Configuration role.** If the service needs anything beyond what a generic role provides (package install, configuration files, systemd units), a dedicated Ansible role is added, following the standard role layout.
-
-**Internal DNS.** A record in the internal discovery zone, mapping the service's hostname to the container's address. Without this, no other container can find the service by name.
-
-**Service catalogue.** If the service has a UI intended for browser access, one entry in the [service catalogue](../reference/service-catalogue.md). The LAN-side DNS name, the proxy route and the tile on the index dashboard are all generated from it, so they cannot disagree.
-
-**Monitoring.** If the service exposes metrics, a scrape entry pointing the metrics collector at it. If it does not, this layer is skipped.
-
-**CI matrix.** The deploy workflow's matrix gains the new VMID so the service is included in routine applies.
-
-**Documentation.** Anything non-obvious about the service — credentials it needs, post-deploy steps, integration quirks — is captured in the relevant runbook or role notes.
+| Layer | Needed when | What happens if it is skipped |
+|---|---|---|
+| **Guest declaration** | Always, except for a stack on a shared host, which is an entry in its host's file | There is nothing to deploy |
+| **Configuration role** | No existing role fits | The guest exists but does nothing |
+| **Internal DNS** | Always | Other guests cannot find it by name |
+| **[Service catalogue](../reference/service-catalogue.md)** | It has a browser UI | No friendly name, no TLS, no dashboard tile |
+| **Monitoring** | It exposes metrics | It fails without anyone noticing |
+| **Routine deploy and manual deploy menu** | Always, except for a stack | It drifts from its declaration; lint fails without the menu entry |
+| **Secrets** | It needs credentials | The deploy fails or the service starts broken |
+| **Documentation** | Anything about it is not obvious | The next change starts with research |
 
 ## Role ordering inside a container
 

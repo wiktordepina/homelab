@@ -10,13 +10,19 @@ The homelab uses three distinct zones, each with a different purpose, a differen
 
 **Public zone (`matagoth.com`).** A small number of services are intentionally exposed to the internet. Public access goes through a Cloudflare Tunnel running in a dedicated container (`cloudflared`, the LXC in the `200`-range allocated to it); the tunnel terminates TLS at Cloudflare's edge using Cloudflare-managed certificates. The public zone routes are configured manually in the Cloudflare dashboard today. This is the one significant carve-out from "everything is IaC" — see below.
 
-## Where TLS terminates
+## The zones compared
 
-| Path | Terminator | Certificate |
-|---|---|---|
-| Internal discovery | None — plain | None |
-| LAN-side proxy | Reverse-proxy container on the LAN | Wildcard, renewed via DNS-01 |
-| Public | Cloudflare's edge | Cloudflare-managed |
+| | Internal discovery | LAN-side proxy | Public |
+|---|---|---|---|
+| **Zone** | `home.matagoth.com` | `homelab.matagoth.com` | `matagoth.com` |
+| **Used by** | Other guests, scripts | Browsers on the LAN | The internet |
+| **Resolves to** | The guest itself | The reverse proxy | Cloudflare's edge |
+| **TLS ends at** | Nowhere, traffic is plain | The reverse proxy | Cloudflare's edge |
+| **Certificate** | None | Wildcard, renewed via DNS-01 | Managed by Cloudflare |
+| **In this repository** | Yes | Yes | Tunnel yes, routes no |
+| **Default for a new service** | Yes | If it has a browser UI | No |
+
+The [README](../../README.md#three-ways-in) has the same three paths as a diagram.
 
 The wildcard certificate for the LAN-side zone is renewed by an ACME client running in the reverse-proxy container, using DNS-01 with the domain registrar. Renewal is automatic; rotation as a manual procedure is covered in [runbooks/rotate-wildcard-cert](../runbooks/rotate-wildcard-cert.md).
 
