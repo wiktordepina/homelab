@@ -40,7 +40,7 @@ Generate the secret on the Forgejo container and register with it, capturing the
 ./run/host-ssh 216
 
 su - git -c '/usr/local/bin/forgejo forgejo-cli actions generate-secret'
-# 7c31591e8b67225a116d4a4519ea8e507e08f71f
+# <40 hex characters>
 
 printf '%s' '<secret>' > /etc/forgejo/runner-secret-forge-runner-<vmid>
 chown git:git /etc/forgejo/runner-secret-forge-runner-<vmid>
@@ -51,7 +51,7 @@ su - git -c '/usr/local/bin/forgejo --config /etc/forgejo/app.ini \
   --name forge-runner-<vmid> \
   --secret-file /etc/forgejo/runner-secret-forge-runner-<vmid> \
   --keep-labels'
-# 37633331-3539-3165-3862-363732323561
+# <uuid>
 ```
 
 Runners are named after their VMID because that is the only identifier that leads from a runner sitting offline in the admin list back to the container to go and look at. The secret file is named to match; both are re-asserted by the `forgejo` role on the next converge of `216`, so this hand-registration is only needed to get the UUID out of Forgejo before the container exists.
