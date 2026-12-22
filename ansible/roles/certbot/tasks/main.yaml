@@ -38,6 +38,25 @@
     dest: /opt/certbot/cloudflare.ini
     mode: '0600'
 
+# certbot creates this tree on its first run, which is after the role on a fresh host.
+- name: Create the deploy hook directory
+  ansible.builtin.file:
+    path: /etc/letsencrypt/renewal-hooks/deploy
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+# nginx reads certificates only at start and reload, so without this it serves
+# the old one until it expires.
+- name: Install the hook that reloads nginx after a renewal
+  ansible.builtin.copy:
+    src: reload-nginx.sh
+    dest: /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
+    owner: root
+    group: root
+    mode: '0755'
+
 - name: Create timers service for certificate renews
   ansible.builtin.copy:
     src: "{{ item }}"

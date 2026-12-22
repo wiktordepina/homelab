@@ -106,14 +106,11 @@ When automation is healthy but a renewal needs to happen *now* — for example, 
 /opt/certbot/bin/certbot renew
 ```
 
-A successful manual run also reloads nginx so the new certificate is picked up without a process restart. The reload happens through the deploy hook installed by the role, equivalent to:
+A successful renewal, manual or from the timer, also reloads nginx so the new certificate is picked up without a process restart. The reload is done by a deploy hook the `certbot` role installs at `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh`. A plain `--dry-run` skips deploy hooks; to test the hook as well, without replacing the certificate:
 
 ```bash
-cat > /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh <<'EOF'
-#!/bin/bash
-systemctl reload nginx
-EOF
-chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
+/opt/certbot/bin/certbot renew --dry-run --run-deploy-hooks
+journalctl -u nginx -n 5 --no-pager   # expect "Reloaded nginx.service"
 ```
 
 If for any reason the hook did not fire, reload nginx by hand:
@@ -165,7 +162,13 @@ server {
 After a successful renewal:
 
 - Confirm the new certificate's expiry has moved forward by inspecting the certificate from a client that talks to the proxy.
-- Confirm nginx is serving the new certificate; certbot's deploy hook should have reloaded nginx automatically.
+- Confirm nginx is serving the new certificate; certbot's deploy hook should have reloaded nginx automatically. From the laptop, the two dates must match:
+
+  ```bash
+  ./run/host-ssh 110 'openssl x509 -enddate -noout -in /etc/letsencrypt/live/matagoth.com/cert.pem'
+  openssl s_client -connect 10.20.1.10:443 -servername forge.homelab.matagoth.com </dev/null 2>/dev/null | openssl x509 -enddate -noout
+  ```
+
 - Confirm at least one backend still resolves end-to-end through the proxy by hitting it from a browser.
 
 If automation was the failure mode (timer disabled, hook missing), the next thing to do is to re-run `ansible_lxc 110` so the broken state is replaced by the IaC-defined state, and to leave a note in the troubleshooting runbook if a recurring failure is identified.
