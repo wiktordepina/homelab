@@ -311,7 +311,7 @@ A change that crosses planes still needs all the relevant operations; modifying 
 Removal is the lockstep in reverse, and the order matters because some steps are reversible and others are not.
 
 1. **Remove cross-cutting references first** — CI matrix, monitoring scrape, reverse-proxy entries, internal DNS records. Apply each through its respective control plane. None of these is destructive; the homelab tolerates being out of sync at this point.
-2. **Stop the workload** — for a stack, set its state to `destroyed` in the host LXC's `containers:` list and re-run `ansible_lxc <vmid>`; for an LXC, this step is implicit in the next.
+2. **Stop the workload** — for a stack, set its state to `destroyed` in the host LXC's `containers:` list and converge the host, which removes its containers and files but keeps its [named volumes](../reference/docker-stacks.md#lifecycle-states); for an LXC, this step is implicit in the next.
 3. **Destroy the container** — `terraform_lxc <vmid> destroy`. This is the irreversible step.
 4. **Delete `config/lxc/<vmid>.yaml` and any `config/docker/<name>/` directory** as the final cleanup, after destruction succeeds.
 

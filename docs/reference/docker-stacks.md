@@ -53,11 +53,20 @@ The next `ansible_lxc <vmid>` on the host LXC picks up the new reference and dep
 
 A stack reference in a host LXC's `containers:` list carries a desired state. The states that matter are:
 
-- **`up`** — the stack should be present and its services running.
-- **`down`** — the stack should be present but its services stopped.
-- **`destroyed`** — the stack's containers and ancillary docker objects should be gone.
+| State | What a converge does | What stays on the host |
+|---|---|---|
+| `up` | Renders the files, pulls newer images, starts the stack | Everything |
+| `down` | Removes the containers and networks | Named volumes, `/containers/<name>/` |
+| `destroyed` | As `down`, and deletes `/containers/<name>/`, rendered secrets included | Named volumes |
 
-Removing the reference from the host LXC's configuration is *not* the same as setting state to `destroyed`: a reference with no state, or no reference at all, leaves whatever is currently running untouched. To clean up properly, set state to `destroyed` first, re-run configuration, then drop the reference.
+No state deletes named volumes, because they hold the stack's data. When that data is no longer wanted, list the volumes on the host and remove them by name:
+
+```bash
+docker volume ls -f label=com.docker.compose.project=<name>
+docker volume rm <volume>
+```
+
+Removing the reference from the host LXC's configuration is *not* the same as setting state to `destroyed`: with no reference at all, whatever is running stays untouched. To clean up properly, set state to `destroyed` first, re-run configuration, then drop the reference.
 
 This is verbose but explicit, and matches how the rest of the homelab approaches removal: tear down references in order before deleting the underlying thing.
 

@@ -42,8 +42,10 @@ containers:
 | State | Description |
 |-------|-------------|
 | `up` | Container is started/running |
-| `down` | Container is stopped |
-| `destroyed` | Container and configuration removed |
+| `down` | Containers and networks removed; files and volumes kept |
+| `destroyed` | As `down`, and `/containers/<name>/` removed; volumes kept |
+
+Named volumes are never deleted, because they hold the stack's data. See [docker stacks](../../../docs/reference/docker-stacks.md#lifecycle-states) for removing them.
 
 ## Dependencies
 
