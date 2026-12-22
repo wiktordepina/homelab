@@ -27,14 +27,14 @@ systemctl list-timers | grep certbot
 **Renewal is failing repeatedly.** Certbot logs the failures. Inspect the recent certbot logs on LXC 110 for the error class — DNS propagation timeout, rate limit, credential rejection, account problem — and address that specific cause.
 
 ```bash
-journalctl -u certbot.service -n 200
+journalctl -u certbot-renew.service -n 200
 ls -lt /var/log/letsencrypt/ | head
 ```
 
 **Renewal has not been attempted.** The renewal systemd timer is not running, or has been disabled. Check the timer's status on LXC 110; re-enable it if needed (or, more reliably, re-run `ansible_lxc 110` to restore it from the role).
 
 ```bash
-systemctl status certbot.timer
+systemctl status certbot-renew.timer
 ```
 
 Each of these has a different remedy; running the renewal manually without diagnosing first wastes a renewal attempt against the rate-limited issuer.
