@@ -9,7 +9,7 @@ This document describes the schema. For the rationale behind the model, see [con
 A container file has up to three top-level sections:
 
 - A **provisioning** section, consumed by Terraform, declaring how the container is shaped on Proxmox.
-- An optional **hypervisor extras** section, consumed by Terraform, used for per-container Proxmox configuration that is not exposed through the standard provisioning fields (mount point lines, cgroup device permissions, kernel-level entries).
+- An optional **hypervisor extras** section, written to the Proxmox host by Ansible before it configures the container, used for per-container Proxmox configuration that is not exposed through the standard provisioning fields (mount point lines, cgroup device permissions, kernel-level entries).
 - A **configuration** section, consumed by Ansible, declaring the roles to apply once the container is running.
 
 The three top-level keys are `terraform:`, `pve_extra:`, and `ansible:`. A file with only the provisioning section produces a bare container. A file without a configuration section is well-formed but rarely useful — the container exists but is not configured.
@@ -66,6 +66,9 @@ The hypervisor extras section is an escape hatch for things that have to be expr
 - **Non-standard mount declarations** — mount entries that need flags the structured mount-points form does not expose, such as opting a mount out of backup.
 
 This section is intentionally lower-level than the rest of the schema. Edits here should be informed by the relevant Proxmox documentation; the homelab does not validate them beyond passing them through.
+
+> [!WARNING]
+> `pve_extra` is add-only. `ansible_lxc` appends each entry to `/etc/pve/lxc/<vmid>.conf` if that exact line is missing. Changing an entry leaves the old line behind, and deleting one removes nothing: take the old line out of the file on the Proxmox host by hand. Adding a line reboots the container straight away.
 
 ## Configuration section
 
