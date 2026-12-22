@@ -2,14 +2,14 @@
 
 The managed switch and the wireless access point sit on the management LAN and together implement the VLAN topology that the upstream router (OPNsense) terminates. Neither device is configured by this repository; both are managed through their own web UIs. This document records the working state so that recovery from a factory reset, a firmware update gone wrong, or a hardware replacement does not depend on memory.
 
-For the rationale on why these devices live outside IaC, and for the broader debt around this corner of the homelab, see [`.debt/switch-and-ap-config.md`](../../.debt/switch-and-ap-config.md). For the upstream router's view of the same VLANs, see [`.debt/opnsense-router.md`](../../.debt/opnsense-router.md).
+They are outside IaC because two rarely changed devices do not justify the tooling.
 
 ## Hardware
 
 - **Switch:** TP-Link TL-SG2008P. Eight Gigabit ports; ports 1–4 are PoE-capable. Hostname `switch.home.matagoth.com`, address `192.168.200.50` (DHCP-reserved on OPNsense).
 - **Access point:** model not currently recorded. Hostname `accesspoint.home.matagoth.com`, address `192.168.200.60` (DHCP-reserved on OPNsense). Powered over Ethernet from the switch. Capturing the model is a small piece of outstanding debt; the IP and MAC are visible in the OPNsense DHCP map but the device's own UI is the canonical source for everything else.
 
-Both devices' configuration lives only on the device itself. There is no exported configuration under version control. A periodic config export is captured as a resolution direction in the related debt note.
+Both devices' configuration lives only on the device itself. There is no exported configuration under version control.
 
 ## VLANs
 
@@ -18,8 +18,8 @@ Three VLAN tags are in use across this fabric. The upstream router defines them;
 | Tag | Switch VLAN name | OPNsense interface | Subnet              | Purpose |
 |-----|-------------------|--------------------|---------------------|---------|
 | 1   | (default)         | `lan` / `igc0`     | `192.168.200.0/16`  | Management — switch, AP, Proxmox host |
-| 10  | `Core`            | `opt4` / `vlan0.10`| `10.10.0.0/16`      | CORE — phones, laptops, consoles, the `gothnet` SSID |
-| 50  | `IoT`             | `opt5` / `vlan0.50`| `10.50.0.0/16`      | IOT — TVs, smart bulbs, sensors, the `gothnet-iot` SSID |
+| 10  | `Core`            | `opt4` / `vlan0.10`| `10.10.0.0/16`      | CORE — phones, laptops, consoles, the main SSID |
+| 50  | `IoT`             | `opt5` / `vlan0.50`| `10.50.0.0/16`      | IOT — TVs, smart bulbs, sensors, the IoT SSID |
 
 The DMZ subnet (`10.20.0.0/16`, where the LXC fleet lives) and the DIRECT subnet (`10.100.0.0/16`, the wired desktop) do not traverse this switch. DMZ is a direct cable from the Proxmox host's `enp100s0` to OPNsense `igc1`; DIRECT is a direct cable from a workstation to OPNsense `igc2`.
 
@@ -52,10 +52,10 @@ Access ports for IoT or CORE devices follow the same pattern as ports 2 and 4: u
 
 The access point exposes two SSIDs, mapped to two VLANs:
 
-- `gothnet` — VLAN 10 (CORE).
-- `gothnet-iot` — VLAN 50 (IOT).
+- The main SSID: VLAN 10 (CORE).
+- The IoT SSID: VLAN 50 (IOT).
 
-Wireless clients on `gothnet` land on the CORE subnet; wireless clients on `gothnet-iot` land on IOT. The mapping is configured in the AP's UI and depends on the trunk on switch port 1 carrying both VLAN tags. A break in any one of the three places (AP SSID-to-VLAN map, switch port 1 trunk, OPNsense VLAN definition) silently moves wireless clients onto the wrong subnet.
+Wireless clients on the main SSID land on the CORE subnet; wireless clients on the IoT SSID land on IOT. The mapping is configured in the AP's UI and depends on the trunk on switch port 1 carrying both VLAN tags. A break in any one of the three places (AP SSID-to-VLAN map, switch port 1 trunk, OPNsense VLAN definition) silently moves wireless clients onto the wrong subnet.
 
 ## Recovery
 
@@ -67,4 +67,4 @@ Restoring either device from a factory reset is currently a UI exercise. The min
 - The SSID-to-VLAN mapping on the AP.
 - Both devices' management addresses, so they are reachable to be reconfigured.
 
-The credentials for both devices are kept in the operator's password manager. Periodic config exports are an open piece of debt — see the related debt note.
+The credentials for both devices, and the names of both SSIDs, are kept in the operator's password manager. There are no periodic config exports yet.
