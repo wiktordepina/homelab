@@ -43,10 +43,8 @@ jobs:
           - 211   # n8n
           - 212   # mosquitto
           - 213   # NetAlertX
-          - 215   # NetBox
           - 216   # Forgejo
           - 219   # ariel (web reading for the workstation)
-          - 220   # moebius (ffxiv character snapshots)
           - 501   # Forgejo Actions runner
           - 502   # Forgejo Actions runner (second lane)
     uses: ./.github/workflows/_lxc.yml
@@ -62,7 +60,6 @@ jobs:
       matrix:
         vmid:
           - 214   # vm-01 (general-purpose, currently switchbot BLE bridge)
-          - 217   # Hermes Agent
           - 218   # Claude Code workstation
     uses: ./.github/workflows/_vm.yml
     secrets: inherit

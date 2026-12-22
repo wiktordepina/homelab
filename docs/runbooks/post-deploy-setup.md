@@ -1008,6 +1008,25 @@ An LXC (220) running moebius under systemd, configured by the `moebius` role: th
 
 Six things the role cannot do. The first four come before the first converge, which refuses to run without them: create the data directory on PVE, give the `deploy` team the releases unit and the repository, pin a release, and write `/zpool/secrets/moebius.sh`. The last two come after it: confirm it, and point the plugin at it.
 
+### Parked by default
+
+220 is stopped and has `start_on_boot: false`, and it is not in the `homelab_iac.yml` matrix, because an apply starts the container. Its name, proxy entry and scrape jobs stay in place, so its Prometheus targets read as down while it is parked. The patch-drift report skips it.
+
+To bring it back for a while, start it, then dispatch `_lxc.yml` with `apply` for `220 - moebius` to catch up on updates:
+
+```bash
+./run/pve-ssh 'pct start 220'
+```
+
+To park it again:
+
+```bash
+./run/pve-ssh 'pct shutdown 220 && pct status 220'
+# status: stopped
+```
+
+To bring it back for good, also set `start_on_boot: true` and return 220 to the matrix.
+
 ### Pre-flight: the data directory
 
 The snapshots live in `/zpool/moebius` on PVE, bind-mounted at `/var/lib/moebius`, so a rebuilt container keeps them. Create it as a dataset of its own, owned by the unprivileged container's root (uid `100000` on the host), before Terraform creates 220:

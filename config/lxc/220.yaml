@@ -11,7 +11,9 @@ terraform:
   cpu_core_count: 1
   memory: 512
   swap: 256
-  start_on_boot: true
+  # Parked while nobody plays: stopped, and out of the homelab_iac matrix,
+  # because an apply starts the container. See the post-deploy runbook.
+  start_on_boot: false
   rootfs_size: 8G
 
 # The snapshots outlive the container: a rebuild keeps the history.
