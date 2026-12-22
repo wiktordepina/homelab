@@ -12,7 +12,7 @@ A container file has up to three top-level sections:
 - An optional **hypervisor extras** section, written to the Proxmox host by Ansible before it configures the container, used for per-container Proxmox configuration that is not exposed through the standard provisioning fields (mount point lines, cgroup device permissions, kernel-level entries).
 - A **configuration** section, consumed by Ansible, declaring the roles to apply once the container is running.
 
-The three top-level keys are `terraform:`, `pve_extra:`, and `ansible:`. A file with only the provisioning section produces a bare container. A file without a configuration section is well-formed but rarely useful — the container exists but is not configured.
+The three top-level keys are `terraform:`, `pve_extra:`, and `ansible:`. Both `terraform:` and `ansible:` must be present: the playbook renderer, and therefore lint, fails without the second.
 
 ```yaml
 terraform:                 # Terraform: shape on Proxmox
@@ -35,12 +35,35 @@ ansible:                   # Ansible, in the container
 
 ## Provisioning fields
 
-The provisioning section names the container and declares its resources and network attachment. The required fields express identity (the VMID, hostname, address, and upstream resolver) and the resource envelope (CPU, memory, swap, root filesystem size). Optional fields cover behaviour at host boot, the privileged-versus-unprivileged choice, and any additional mount points beyond the root filesystem.
+The provisioning section names the container and declares its resources and network attachment. Only the identity fields are required (the VMID, hostname and address). Everything else has a default: the resource envelope, behaviour at host boot, the privileged-versus-unprivileged choice, and any additional mount points beyond the root filesystem.
 
-Two conventions are worth knowing:
+| Key under `terraform:` | Default | Notes |
+|---|---|---|
+| `vmid` | required | Matches the filename |
+| `hostname` | required | |
+| `ip_address` | required | With the `/16` mask |
+| `cpu_core_count` | `4` | |
+| `memory`, `swap` | `2048`, `512` | MiB |
+| `rootfs_size` | `20G` | |
+| `storage` | `local-zpool` | Pool for the root filesystem |
+| `nameserver`, `gateway` | `10.20.0.1` | |
+| `network_bridge` | `vmbr1` | Bridge for `eth0` |
+| `start_on_boot` | `false` | `false` also leaves the container out of the patch-drift report |
+| `unprivileged` | `true` | |
+| `enable_nesting`, `enable_keyctl` | `true` | |
+| `ostemplate` | see `terraform/lxc/variables.tf` | Changing it on an existing container replaces it |
+| `hwaddr` | derived from the VMID | See [MAC address](#mac-address) |
+| `mount_points`, `extra_networks` | none | See below |
+
+`ssh_public_keys` and `start_after_creation` are set by the toolbox and must not appear in the file.
+
+An unknown key is not an error. Terraform prints a warning about an undeclared variable and uses the default, so check the plan output after adding a field.
+
+Three conventions are worth knowing:
 
 - The container's address is given with its CIDR mask. The mask reflects the homelab subnet, not a per-container choice; it should match what every other container uses.
 - The unprivileged default is the right answer unless a specific feature requires otherwise. GPU passthrough is the usual reason to flip it.
+- `ostemplate` selects the Debian release. Set it when creating a container. Changing it later plans a replacement, which destroys the root filesystem; read the plan before applying.
 
 ## MAC address
 
@@ -59,7 +82,9 @@ Extra network interfaces take the same `hwaddr` field with the same rules, but h
 
 ## Mount points
 
-Mount points expose host directories inside the container. Each mount point declares an index, a host-side source, a container-side target, and a size. Indexes are small integers used by Proxmox to slot the mounts; the convention in this repository is to start at one. The size field caps how much the container can write — useful for shared pool storage, less relevant for read-mostly mounts.
+In practice every host mount in this repository is declared as an `mpN` line under `pve_extra`, because the structured form cannot set `backup=0`. Do not use both forms in one file: they share slot numbers.
+
+Mount points expose host directories inside the container. Each mount point declares an index, a host-side source, a container-side target, and a size. Indexes are small integers used by Proxmox to slot the mounts. The provider requires a size, but it does not limit writes to a bind-mounted host directory; use a ZFS quota for that.
 
 Mount points declared here are visible to Terraform and Proxmox in the standard way. Mount entries declared in the *hypervisor extras* section (see below) are an alternative path used when a non-standard form is required, for example to disable backup of a particular mount.
 
@@ -112,7 +137,7 @@ The address follows from the VMID, by a rule per range:
 
 Set `ip_address` accordingly — nothing derives it for you.
 
-An apply runner's file is read by the bootstrap, not by the `terraform_lxc` and `ansible_lxc` operations, which refuse the `600–699` range. The schema is the same; see [create-runner](../runbooks/create-runner.md) for why.
+An apply runner's file is read by the bootstrap, not by the `terraform_lxc` and `ansible_lxc` operations, which refuse the `600–699` range. The bootstrap accepts only a subset of the provisioning fields and requires `ostemplate`; see [create-runner](../runbooks/create-runner.md) for the list and the reasons.
 
 ## What the schema does not describe
 

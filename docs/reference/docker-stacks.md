@@ -22,7 +22,7 @@ A dedicated LXC is the right choice when:
 - The service has security or reliability properties that warrant isolation from the rest.
 - The service is large enough that its resource footprint dominates the host.
 
-The current home assistant deployment is a worked example: it is a docker stack but lives in its own dedicated LXC because it needs host networking for device discovery and would conflict with anything else.
+The two choices are independent: a service can be packaged as a stack and still have its own LXC. Home Assistant is the worked example, because it needs host networking for device discovery and would conflict with anything else.
 
 ## Where stacks live
 
@@ -49,9 +49,16 @@ Adding a stack involves two coordinated changes. Either change alone leaves the 
 
 The next `ansible_lxc <vmid>` on the host LXC picks up the new reference and deploys the stack. There is no separate stacks-only operation.
 
+> [!IMPORTANT]
+> A converge also updates. It re-pulls every image on the host and recreates any stack whose tag has
+> moved, not only the stack you changed. Pin a version or a digest where an unplanned upgrade would hurt.
+> A stack whose files changed is restarted as well.
+
+That makes the stack run. A stack with a UI or metrics also needs its DNS record, service catalogue entry and scrape target: see the stack section of [add-service](../runbooks/add-service.md#the-lockstep-for-a-stack-on-a-shared-host).
+
 ## Lifecycle states
 
-A stack reference in a host LXC's `containers:` list carries a desired state. The states that matter are:
+A stack reference in a host LXC's `containers:` list carries a desired state. `state` is required; a reference without it fails the converge. The states are:
 
 | State | What a converge does | What stays on the host |
 |---|---|---|
@@ -75,8 +82,7 @@ This is verbose but explicit, and matches how the rest of the homelab approaches
 Stacks on a shared host cohabit, which imposes constraints worth being explicit about:
 
 - **Port conflicts** are real. Two stacks cannot both bind the host port 8080.
-- **Volume names** are docker-namespace-shared. Stacks should prefix volumes with the stack identifier to avoid collisions.
-- **Network names** are similarly shared. Each stack should declare its own networks.
+- **Container names** set with `container_name` are shared across the host. Volumes and networks are prefixed with the stack name by compose, so they do not clash.
 - **Restart-loops in one stack** consume resources that other stacks need; a misbehaving stack on a shared host is everyone's problem.
 
 When any of these become recurring sources of friction, the right move is to promote the offending stack to its own LXC.
