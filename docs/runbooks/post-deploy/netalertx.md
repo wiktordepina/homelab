@@ -13,11 +13,21 @@ Persistent config flow: `/zpool/netalertx` on the Proxmox host → `/mnt/netaler
 NetAlertX persists its scan settings in the SQLite database it manages itself, so the configuration cannot reasonably be templated from Ansible. After `ansible_lxc 213` completes, browse to `https://netalertx.homelab.matagoth.com` (or directly to `http://10.20.1.213:20211`) and configure the four scan subnets:
 
 - DMZ — `10.20.0.0/16` via `eth0`
-- mgmt — `192.168.200.0/16` via `eth1`
+- mgmt — `192.168.0.0/16` via `eth1`
 - CORE — `10.10.0.0/16` via `eth2`
 - IOT — `10.50.0.0/16` via `eth3`
 
-The exact UI path is **Settings → Scan settings**, with one entry per subnet specifying the interface NetAlertX should ARP-scan from. Save and trigger an initial scan.
+The exact UI path is **Settings → Scan settings**, with one entry per subnet specifying the interface NetAlertX should ARP-scan from. Two more settings have to change before the service is useful:
+
+- `ARPSCAN_RUN_TIMEOUT`: `1200`. The default of 300 seconds is shorter than one `/16` scan (about 790 seconds per interface), so every scan is killed and only the gateway and 213 itself appear.
+- `API_TOKEN`: a long random value (`openssl rand -hex 32`), if it is empty. Without it the UI's own queries are rejected and it shows no devices.
+
+Save and trigger an initial scan. Once it has had time to finish, check that nothing was killed or rejected:
+
+```bash
+./run/host-ssh 213 'docker exec netalertx grep -cE "arp-scan timed out|Unauthorized access" /tmp/log/app.log'
+# 0
+```
 
 ## 2. Acknowledge the initial alert flood
 
