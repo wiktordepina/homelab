@@ -38,8 +38,10 @@ setup, written down honestly.
 
 ## The estate
 
-Principle one says a guest's VMID *is* its identity: it fixes the address (`10.20.1.<vmid>`),
-the DNS name, the config file and the command that targets it. So the ID ranges double as a map.
+Principle one says a guest's VMID *is* its identity: it fixes the address (`10.20.1.<vmid>` for
+services, bar the DNS filter and the proxy; runners have [subnets of their
+own](docs/reference/lxc-schema.md#vmid-ranges)), the config file and the command that targets it.
+So the ID ranges double as a map.
 
 | Range | What lives there | For example |
 |---|---|---|

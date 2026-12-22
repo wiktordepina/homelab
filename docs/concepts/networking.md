@@ -19,20 +19,20 @@ The most important convention is that the guest's ID is the service's identity. 
 
 The codeowner treats this rule as rigid because every other convenience in the system depends on it. Knowing the VMID lets you predict everything else about the guest without consulting any table. Breaking the mapping does not just inconvenience whoever is operating the homelab; it silently misroutes DNS, monitoring, and the SSH targets that the runner uses to reach guests.
 
-A small number of infrastructure containers (the internal nameserver, the reverse proxy) sit at addresses that are deliberately memorable rather than VMID-derived. These are the only exceptions; they are baked into the fabric and not expected to grow in number.
+A small number of infrastructure containers (the DNS filter, the reverse proxy) sit at addresses that are deliberately memorable rather than VMID-derived. These are the only exceptions; they are baked into the fabric and not expected to grow in number.
 
 ## Address ranges
 
 The VMID space is partitioned by purpose, not by allocation. The ranges are conventions, not enforced limits.
 
-- **`100–199`** is reserved for **infrastructure** containers — services that other services depend on, such as DNS and the reverse proxy.
+- **`100–199`** is reserved for **infrastructure** containers — services that other services depend on, such as DNS filtering and the reverse proxy.
 - **`200–499`** is reserved for **applications** — the services that exist for their own sake.
 - **`500–599`** is reserved for **CI runners** — the executors that run other repositories' workflows and hold no credentials.
 - **`600–699`** is reserved for **apply runners** — the executors that run the applies themselves, with the secrets and state mounted in.
 
 The two kinds of runner are split because they hold different trust. A number that says which kind it is says what the container can reach, without anyone having to check.
 
-Runners are the ranges whose addresses cannot follow the mapping above, because a VMID over 255 does not fit in an octet. Each runner range occupies a subnet of its own, indexed by position within the range rather than by the whole VMID. The address is still derivable from the number; the arithmetic is just different, and [reference/lxc-schema](../reference/lxc-schema.md) records it.
+A VMID over 255 does not fit in an octet, so the mapping above only reaches that far. Applications stay at 255 or below; nothing defines an address for the rest of their range. Runners are always above it, so each runner range occupies a subnet of its own, indexed by position within the range rather than by the whole VMID. The address is still derivable from the number; the arithmetic is just different, and [reference/lxc-schema](../reference/lxc-schema.md) records it.
 
 Allocating a VMID is a small act of design: pick a free number in the appropriate range and that number becomes the service's identity for as long as the service exists.
 

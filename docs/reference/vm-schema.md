@@ -17,7 +17,7 @@ The two top-level keys are `terraform:` and `ansible:`. There is no `pve_extra:`
 
 Provisioning declares VM identity, resources, network attachment, and any hardware pass-through.
 
-Identity fields (VMID, hostname, IP, nameserver) follow the same rules as LXCs: VMID is the address by the `10.20.1.<vmid>` mapping, hostname determines the internal DNS record, the address is given with its `/16` mask. The provisioning section never declares the SSH key — that is injected by the runner from its own environment, the same way it is for LXCs.
+Identity fields (VMID, hostname, IP, nameserver) follow the same rules as LXCs: VMID is the address by the `10.20.1.<vmid>` mapping (up to `255`), hostname determines the internal DNS record, the address is given with its `/16` mask. The provisioning section never declares the SSH key — that is injected by the runner from its own environment, the same way it is for LXCs.
 
 Resource fields cover CPU sockets and cores, memory, and the rootfs disk size. Defaults are sized for a small Linux daemon (1 socket, 1 core, 1 GiB RAM, 8 GiB disk); override per-VM where the workload needs more.
 
