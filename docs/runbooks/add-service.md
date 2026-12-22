@@ -56,10 +56,10 @@ A stack does not get its own VMID, its own CI-matrix entry, or its own configura
 
 ## Applying the changes
 
-Merging deploys nothing except DNS, and that only when the change touches `terraform/dns/`; a catalogue entry alone does not trigger it. Dispatch the rest from the laptop, one host at a time and in this order:
+Merging deploys nothing except DNS, when the change touches `terraform/dns/` or `config/services.yaml`. Dispatch the rest from the laptop, one host at a time and in this order:
 
 1. **The new host.** Plan it, then apply. The apply provisions the container and then configures it.
-2. **DNS**, if a record or a catalogue entry changed and the merge did not already apply it.
+2. **DNS**, only if the run the merge started did not succeed.
 3. **`210 - prometheus`**, if a scrape was added.
 4. **`110 - nginx`**, if a catalogue entry was added, once the backend is reachable. Before that the proxy returns errors when it forwards.
 5. **`205 - dockerhost`**, if a catalogue entry was added, for the dashboard tile.
@@ -72,7 +72,7 @@ gh run list --workflow _lxc.yml --limit 1
 gh run watch <run-id> --exit-status
 
 # The cross-cutting layers
-gh workflow run _dns.yml --ref main -f tf_action=apply
+gh run list --workflow _dns.yml --limit 1   # applied by the merge
 gh workflow run _lxc.yml --ref main -f vmid="210 - prometheus" -f tf_action=apply
 gh workflow run _lxc.yml --ref main -f vmid="110 - nginx" -f tf_action=apply
 gh workflow run _lxc.yml --ref main -f vmid="205 - dockerhost" -f tf_action=apply
@@ -210,7 +210,7 @@ Once merged, one at a time:
 ```bash
 gh workflow run _lxc.yml --ref main -f vmid="212 - myservice" -f tf_action=plan
 gh workflow run _lxc.yml --ref main -f vmid="212 - myservice" -f tf_action=apply
-gh workflow run _dns.yml --ref main -f tf_action=apply
+gh run list --workflow _dns.yml --limit 1   # applied by the merge
 gh workflow run _lxc.yml --ref main -f vmid="210 - prometheus" -f tf_action=apply   # only if a scrape was added
 gh workflow run _lxc.yml --ref main -f vmid="110 - nginx" -f tf_action=apply        # reverse proxy
 gh workflow run _lxc.yml --ref main -f vmid="205 - dockerhost" -f tf_action=apply   # index dashboard
@@ -263,7 +263,7 @@ ansible:
 gh workflow run _lxc.yml --ref main -f vmid="205 - dockerhost" -f tf_action=apply
 ```
 
-If the stack publishes a UI, also add internal DNS and a `config/services.yaml` entry, then dispatch `_dns.yml`, `110 - nginx` for the proxy and `205 - dockerhost` for the dashboard, all with `apply`. The host's own address is the `upstream`, on whatever port the stack publishes.
+If the stack publishes a UI, also add internal DNS and a `config/services.yaml` entry, then dispatch `110 - nginx` for the proxy and `205 - dockerhost` for the dashboard, both with `apply`. The merge applies the DNS records. The host's own address is the `upstream`, on whatever port the stack publishes.
 
 ## Adding a secret
 

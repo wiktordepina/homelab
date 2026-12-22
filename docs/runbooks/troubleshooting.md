@@ -111,7 +111,7 @@ gh run list --workflow _lxc.yml --limit 5
 gh workflow run _lxc.yml --ref main -f vmid="<vmid> - <hostname>" -f tf_action=apply
 ```
 
-**Nothing was dispatched.** Merging applies only `terraform/dns/` changes and `config/pve/playbook.yaml`. Everything else waits for a dispatch, so a green check on `main` is usually only lint.
+**Nothing was dispatched.** Merging applies only DNS changes (`terraform/dns/`, `config/services.yaml`) and `config/pve/playbook.yaml`. Everything else waits for a dispatch, so a green check on `main` is usually only lint.
 
 **Only one of the relevant control planes was applied.** The workflow's matrix includes the layers that were edited, but if a cross-cutting layer was edited (DNS, reverse proxy, monitoring) and the workflow does not include it, the change committed without being applied. Check the workflow definition against the layers that were edited in the commit.
 

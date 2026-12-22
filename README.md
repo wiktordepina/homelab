@@ -86,8 +86,8 @@ flowchart LR
     R -- "Terraform" --> DNS["Internal DNS"]
 ```
 
-Two things skip the dispatch: a merge that touches `terraform/dns/` or the Proxmox host playbook
-applies on its own.
+Two things skip the dispatch: a merge that touches the DNS records (`terraform/dns/` or the service
+catalogue) or the Proxmox host playbook applies on its own.
 
 A new service touches several layers at once (the guest, its roles, DNS, the proxy, the
 dashboard, monitoring, the workflow). The [add-service runbook](docs/runbooks/add-service.md)
