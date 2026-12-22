@@ -29,9 +29,9 @@ VMs use cloud-init for first-boot configuration. The provider populates the clou
 
 ## Network attachments
 
-The default attachment matches LXC conventions: one virtio NIC on `vmbr1`, the homelab's guest bridge. Multi-NIC VMs (network monitoring, captive portals) declare `extra_networks` exactly as LXCs do.
+The default attachment matches LXC conventions: one virtio NIC on `vmbr1`, the homelab's guest bridge. The single-interface default is the right answer unless the workload genuinely needs multi-subnet visibility.
 
-Conventions for extra interfaces are the same as for LXCs (DMZ-on-eth0, no gateway on extras, `<subnet>.250.<vmid>` for secondary presence on a non-DMZ subnet). The single-interface default is the right answer unless the workload genuinely needs multi-subnet visibility.
+A VM can declare `extra_networks`, but each entry takes only a `bridge` and an optional `tag`. Unlike an LXC entry it cannot carry an address, a gateway or a MAC: Terraform drops those keys without an error, and cloud-init configures only the first NIC. Address extra interfaces from an Ansible role, following the [LXC conventions](lxc-schema.md#extra-network-interfaces) for the address and for leaving the gateway out.
 
 ## USB pass-through
 
