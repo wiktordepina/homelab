@@ -130,7 +130,7 @@ Add the names the work needs to `claude_workstation_egress_allowlist`, set enfor
 
 ## 6. Run a Remote Control server
 
-A project gets a Remote Control server when its `claude-rc@` unit runs. Projects listed in `claude_workstation_rc_projects` start at boot. Until maitre-d's UI exists, start any other one as root:
+A project gets a Remote Control server when its `claude-rc@` unit runs. Projects listed in `claude_workstation_rc_projects` start at boot. Open and close the others from maitre-d's UI. If the UI is unavailable, start one as root:
 
 ```bash
 ./run/host-ssh 218 'systemctl start claude-rc@<project>; sleep 10; systemctl is-active claude-rc@<project>'
@@ -214,7 +214,7 @@ If a token may have leaked, revoke it first and mint second; the client is down 
 
 ```bash
 curl -s https://maitre-d.homelab.matagoth.com/healthz
-# {"status":"ok","version":"0.5.0","memory_search":"hybrid","memory_search_reason":null}
+# {"status":"ok","version":"<pinned>","memory_search":"hybrid","memory_search_reason":null}
 
 # The agent is refused the port outright, and the proxy is its only way in
 ./run/host-ssh 218 'runuser -u agent -- curl -s --max-time 5 http://10.20.1.218:8790/healthz; echo exit=$?'
@@ -223,7 +223,7 @@ curl -s https://maitre-d.homelab.matagoth.com/healthz
 
 ## 8. Run a test job
 
-`claude-job@` runs maitre-d's workflow runner, installed by the `maitre_d` role into `/opt/maitre-d-runner` from the pinned release. Until maitre-d's scheduler writes jobs itself, a job is started by hand: write its directory as `maitre-d`, then start the unit. Do this after the first converge and after every maitre-d bump, since a bump can move the Claude Code that jobs run.
+`claude-job@` runs maitre-d's workflow runner, installed by the `maitre_d` role into `/opt/maitre-d-runner` from the pinned release. maitre-d starts jobs itself. This test starts one by hand, so that a failure points at the runner rather than the scheduler: write the job's directory as `maitre-d`, then start the unit. Do this after the first converge and after every maitre-d bump, since a bump can move the Claude Code that jobs run.
 
 Check the install first. Nothing under the runner's directory may be the agent's to change, and the bundled CLI is the one the release notes name:
 
@@ -231,7 +231,7 @@ Check the install first. Nothing under the runner's directory may be the agent's
 ./run/host-ssh 218 'find /opt/maitre-d-runner ! -type l \( ! -user root -o -perm /022 \) -print | wc -l'
 # 0
 ./run/host-ssh 218 'cd / && runuser -u agent -- /opt/maitre-d-runner/venv/lib/python3*/site-packages/claude_agent_sdk/_bundled/claude --version'
-# 2.1.300 (Claude Code)
+# <version in the release notes> (Claude Code)
 ```
 
 Pick a forge-native checkout under `~agent/work` with a clean tree and an `origin`, then make a test card in it as the agent. The `default` workflow does the card, commits on a `card/<id>-<slug>` branch, pushes the branch (no PR) and completes the card:
@@ -271,7 +271,7 @@ Read the outcome. It must parse as the contract, and say `done` with no denials.
 jq -r '.stages[] | [.name, .status, (.cost_usd // "")] | @tsv' /var/lib/maitre-d/jobs/$job/result.json
 
 jq -r "select(.unit == \"claude-job@$job.service\") | [.kind, .claude_version, .updated_at] | @tsv" /var/lib/claude-telemetry/*.json
-# job  2.1.300  …   (one line per model stage)
+# job  <version>  …   (one line per model stage)
 
 runuser -l agent -c "cd ~/work/$project && mc-tool-board show $card | head -2"
 # #<card> (medium) Job smoke: add GREETING.md

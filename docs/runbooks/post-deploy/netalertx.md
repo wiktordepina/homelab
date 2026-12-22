@@ -6,7 +6,7 @@ NetAlertX runs as a docker container deployed via the `containers` Ansible role 
 
 The container is unusual in that it has four NICs rather than the homelab's standard one. The primary `eth0` is the DMZ presence (`10.20.1.213`) and carries the default route. Three secondary interfaces attach to the VLAN-aware bridge `vmbr2` over PVE's `enp99s0`, with explicit 802.1Q tags for the management LAN, CORE, and IOT subnets. The secondary addresses follow the `<subnet>.250.<vmid>` convention. See [reference/lxc-schema](../../reference/lxc-schema.md) for the schema and [reference/switch-and-ap](../../reference/switch-and-ap.md) for the trunk shape on switch port 6.
 
-Persistent config flow: `/zpool/netalertx` on the Proxmox host → `/mnt/netalertx` in the LXC → `/app/config` and `/app/db` in the container.
+Persistent config flow: `/zpool/netalertx` on the Proxmox host → `/mnt/netalertx` in the LXC → `/data` in the container (`/data/config` and `/data/db`).
 
 ## 1. Configure scan subnets
 
@@ -35,7 +35,7 @@ The first scan reports every device on every subnet as "new". This is expected o
 
 ## 3. OPNsense DHCP reservations for the secondary NICs
 
-The three secondary NICs come up with static IPs declared in the LXC's YAML, so they do not request DHCP. However, OPNsense's DHCP scopes are the working inventory of "what addresses are claimed on each subnet". To keep that inventory truthful, add a static-only reservation on each of mgmt, CORE, and IOT for the relevant LXC NIC MAC, mapped to the corresponding `.250.213` address. The MACs are visible from `ip -br link` inside the container after the first apply.
+The three secondary NICs come up with static IPs declared in the LXC's YAML, so they do not request DHCP. However, OPNsense's DHCP scopes are the working inventory of "what addresses are claimed on each subnet". To keep that inventory truthful, add a static-only reservation on each of mgmt, CORE, and IOT for the relevant LXC NIC MAC, mapped to the corresponding `.250.213` address. The MACs are the `hwaddr` values under `extra_networks` in `config/lxc/213.yaml`, so the reservations can be made before the first apply.
 
 This step is an *automation candidate* if/when OPNsense itself moves into IaC; until then the OPNsense UI is the canonical place for the reservation list.
 
