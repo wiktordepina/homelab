@@ -18,9 +18,16 @@ Versions are pinned at build time and not part of this document; they live next 
 
 When the toolbox is invoked on the runner, it expects three things to be mounted into it:
 
-- **`/pve/secrets/`** on the host, sourced for environment variables before any tool runs.
-- **`/pve/terraform/`** on the host, used as the persistent home for state files.
+- **`/pve/secrets/`**, sourced for environment variables before any tool runs.
+- **`/pve/terraform/`**, used as the persistent home for state files.
 - **An SSH key directory** (the runner's `~/.ssh`), used by Ansible to reach configured containers.
+
+Those are the runner's paths. The same directories have other names on the Proxmox host, and that is where they are edited:
+
+| | On the Proxmox host | Inside the runner |
+|---|---|---|
+| Secrets | `/zpool/secrets/` | `/pve/secrets/` |
+| Terraform state | `/zpool/terraform/` | `/pve/terraform/` |
 
 The repository's working tree is also mounted in at `/build`, since wrapper scripts read configuration from it and Terraform reads its own definitions from it.
 

@@ -22,7 +22,15 @@ A new service has been provisioned and configured, but trying to reach it fails.
 
 A Terraform or Ansible apply fails with an authentication-related error against an upstream service: Proxmox API rejection, DNS provider 401, registry pull failure, anything that looks like "the credential is wrong".
 
-**The credential is missing.** A required environment variable is empty. The runner sources every script in `/pve/secrets/` before applying; if a new secret was added but its file is missing on the host, the variable is empty rather than absent and the failure is downstream. Check `/pve/secrets/` for a file containing the relevant credential.
+**The credential is missing.** A required environment variable is empty. The runner sources every script in `/pve/secrets/` before applying; if a new secret was added but its file is missing on the host, the variable is empty rather than absent and the failure is downstream. On PVE, check `/zpool/secrets/` for a file containing the relevant credential.
+
+**The credential is there but unreadable.** The runner is an unprivileged container, so it can only read files with the world-read bit. A `0600` file fails exactly like a missing one:
+
+```bash
+./run/pve-ssh 'find /zpool/secrets -type f ! -perm -o=r'
+# (no output)
+./run/pve-ssh 'chmod 0644 /zpool/secrets/<file>.sh'
+```
 
 **The credential is wrong.** The secret was added but the value is incorrect, has expired, or has insufficient scope. API tokens that look right but lack the necessary scope are a particularly common trap. Regenerate the credential with the right scope and update the secrets file.
 
@@ -113,6 +121,6 @@ gh workflow run _lxc.yml --ref main -f vmid="<vmid> - <hostname>" -f tf_action=a
 
 ## When in doubt
 
-A surprising number of homelab failures resolve to one of two root causes: a missing piece of the lockstep checklist, or a missing secret in `/pve/secrets/`. When triage gets stuck, walk through the [add-service](add-service.md) lockstep against the service in question, and inspect the runner's environment for the secrets the apply expects. One of the two will usually surface the problem.
+A surprising number of homelab failures resolve to one of two root causes: a missing piece of the lockstep checklist, or a secret that is missing or unreadable. When triage gets stuck, walk through the [add-service](add-service.md) lockstep against the service in question, and inspect the runner's environment for the secrets the apply expects. One of the two will usually surface the problem.
 
 If the problem is not in either, suspect drift between IaC and reality (something changed by hand on the host) and run a plan against the relevant control planes to surface it. Drift hides the truth in plain sight: the apply succeeds, but it is not applying the thing you think it is.

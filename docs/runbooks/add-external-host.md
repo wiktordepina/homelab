@@ -25,7 +25,7 @@ A new external host touches the following layers. All of them belong in one comm
 4. **Reverse proxy entry**, if the host serves a UI intended for browser access. Same two coordinated edits as for an LXC service: an entry in the `nginx_reverse_proxy` role's variables that maps the friendly name to the host's backend address, and a record under `terraform/dns/reverse_proxy.tf` that points `<hostname>.homelab.matagoth.com` at the proxy.
 5. **Monitoring scrape**, if the host exposes metrics. Add a scrape entry under the `prometheus` role pointing the metrics collector at the host.
 6. **CI matrix.** Add the new hostname to the external-host matrix in `.github/workflows/homelab_iac.yml` so routine applies include it.
-7. **Secrets**, if any role on the host needs them. Same pattern as for LXCs — credentials in `/pve/secrets/` on the runner, referenced via `lookup('ansible.builtin.env', '<NAME>')` from the role's variables.
+7. **Secrets**, if any role on the host needs them. Same pattern as for LXCs: [add the secret](add-service.md#adding-a-secret) on PVE, referenced via `lookup('ansible.builtin.env', '<NAME>')` from the role's variables.
 
 ## Applying the changes
 
