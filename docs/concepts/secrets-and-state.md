@@ -16,11 +16,11 @@ Both directories are bind-mounted into the runner-toolbox container at runtime. 
 
 The codeowner made a deliberate decision: credentials and state never get copied to a developer machine. The reasoning is twofold.
 
-**Audit and accountability.** Every apply happens through CI, on a known machine, with a recorded log. There is no parallel history of "I ran this from my laptop" to reconstruct.
+**Audit and accountability.** Applies normally go through CI, on a known machine, with a recorded log. The exceptions are the runner bootstrap and a manual run on the runner. There is no parallel history of "I ran this from my laptop" to reconstruct.
 
 **Blast radius.** A laptop is portable, easily compromised, and routinely connected to networks that the homelab does not control. Confining credentials to the host means losing or compromising any other device does not compromise the homelab.
 
-The cost is a slower local feedback loop: you push to a branch and wait for CI to apply, rather than applying directly. The codeowner accepts this cost. It is the system's most important security boundary and the one most worth defending against optimisation.
+The cost is a slower local feedback loop: you merge and dispatch an apply, rather than applying directly. The codeowner accepts this cost. It is the system's most important security boundary and the one most worth defending against optimisation.
 
 ## The contract for new secrets
 

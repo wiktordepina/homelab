@@ -38,11 +38,10 @@ A VM service touches the same layers as an LXC, with two structural differences:
 4. **CI matrix and dispatch dropdown.** Add the VMID under the `DeployVMs` job in `.github/workflows/homelab_iac.yml` (separate matrix from `DeployLXCs`), and add an `<vmid> - <hostname>` entry to `workflow_dispatch.vmid.options` in `.github/workflows/_vm.yml`. Lint enforces 1:1 between the per-VMID YAML files and the dropdown.
 5. **Cloud-init template.** A VM clones from the default Debian template at VMID 9000. If it does not yet exist, build it once via [build-vm-template](build-vm-template.md) — this is a one-off bootstrap, not part of every-service procedure.
 
-Apply the VM the same way as an LXC, replacing `terraform_lxc`/`ansible_lxc` with `terraform_vm`/`ansible_vm`:
+Apply the VM the same way as an LXC (see [Applying the changes](#applying-the-changes)), through `_vm.yml`:
 
 ```bash
-./run/execute_runner terraform_vm <vmid> apply
-./run/execute_runner ansible_vm <vmid>
+gh workflow run _vm.yml --ref main -f vmid="<vmid> - <hostname>" -f tf_action=apply
 ```
 
 ## The lockstep, for a stack on a shared host
@@ -57,12 +56,32 @@ A stack does not get its own VMID, its own CI-matrix entry, or its own configura
 
 ## Applying the changes
 
-Once the lockstep edits are committed and pushed, the GitHub Actions workflow in `.github/workflows/homelab_iac.yml` applies them. For the impatient, or when applying only one piece at a time, `./run/execute_runner` offers per-control-plane operations. The order matters when applying by hand:
+Merging deploys nothing except DNS, and that only when the change touches `terraform/dns/`; a catalogue entry alone does not trigger it. Dispatch the rest from the laptop, one host at a time and in this order:
 
-1. **`terraform_lxc <vmid> apply`** first — the container has to exist before it can be configured.
-2. **`ansible_lxc <vmid>`** second — once the container exists and is reachable.
-3. **`terraform_dns apply`** at any point after provisioning, since DNS records resolve to addresses that exist as soon as Terraform has assigned them.
-4. **`ansible_lxc 110`** (the reverse-proxy host) after the new backend is configured and reachable, otherwise the proxy will return errors when it forwards.
+1. **The new host.** Plan it, then apply. The apply provisions the container and then configures it.
+2. **DNS**, if a record or a catalogue entry changed and the merge did not already apply it.
+3. **`210 - prometheus`**, if a scrape was added.
+4. **`110 - nginx`**, if a catalogue entry was added, once the backend is reachable. Before that the proxy returns errors when it forwards.
+5. **`205 - dockerhost`**, if a catalogue entry was added, for the dashboard tile.
+
+```bash
+# The new host. The vmid value is the dropdown label, exactly.
+gh workflow run _lxc.yml --ref main -f vmid="<vmid> - <hostname>" -f tf_action=plan
+gh workflow run _lxc.yml --ref main -f vmid="<vmid> - <hostname>" -f tf_action=apply
+gh run list --workflow _lxc.yml --limit 1
+gh run watch <run-id> --exit-status
+
+# The cross-cutting layers
+gh workflow run _dns.yml --ref main -f tf_action=apply
+gh workflow run _lxc.yml --ref main -f vmid="210 - prometheus" -f tf_action=apply
+gh workflow run _lxc.yml --ref main -f vmid="110 - nginx" -f tf_action=apply
+gh workflow run _lxc.yml --ref main -f vmid="205 - dockerhost" -f tf_action=apply
+```
+
+> [!WARNING]
+> The default action is `plan`: it goes green and changes nothing. Always pass `tf_action=apply`. Wait for each run to finish before the next dispatch, because a newer one cancels any that is still queued.
+
+`homelab_iac.yml` applies every guest and DNS in one dispatch, which is more than a single service needs. The `./run/execute_runner` operations behind these workflows (`terraform_lxc <vmid> apply`, `ansible_lxc <vmid>`, `terraform_dns apply`) only work in a shell on the apply runner.
 
 Each operation is independently re-runnable. If something fails, fix it and run the relevant operation again; do not run them all back to back as a recovery.
 
@@ -186,13 +205,15 @@ The `category` and `subcategory` must already be declared in the `categories:` b
 
 ### 5. Apply
 
+Once merged, one at a time:
+
 ```bash
-./run/execute_runner terraform_lxc 212 plan
-./run/execute_runner terraform_lxc 212 apply
-./run/execute_runner ansible_lxc 212
-./run/execute_runner terraform_dns apply
-./run/execute_runner ansible_lxc 110   # reverse proxy reload
-./run/execute_runner ansible_lxc 205   # index dashboard rebuild
+gh workflow run _lxc.yml --ref main -f vmid="212 - myservice" -f tf_action=plan
+gh workflow run _lxc.yml --ref main -f vmid="212 - myservice" -f tf_action=apply
+gh workflow run _dns.yml --ref main -f tf_action=apply
+gh workflow run _lxc.yml --ref main -f vmid="210 - prometheus" -f tf_action=apply   # only if a scrape was added
+gh workflow run _lxc.yml --ref main -f vmid="110 - nginx" -f tf_action=apply        # reverse proxy
+gh workflow run _lxc.yml --ref main -f vmid="205 - dockerhost" -f tf_action=apply   # index dashboard
 ```
 
 ### 6. Verify
@@ -239,10 +260,10 @@ ansible:
 ### 3. Apply
 
 ```bash
-./run/execute_runner ansible_lxc 205
+gh workflow run _lxc.yml --ref main -f vmid="205 - dockerhost" -f tf_action=apply
 ```
 
-If the stack publishes a UI, also add internal DNS and a `config/services.yaml` entry, then re-run `ansible_lxc 110` for the proxy and `ansible_lxc 205` for the dashboard. The host's own address is the `upstream`, on whatever port the stack publishes.
+If the stack publishes a UI, also add internal DNS and a `config/services.yaml` entry, then dispatch `_dns.yml`, `110 - nginx` for the proxy and `205 - dockerhost` for the dashboard, all with `apply`. The host's own address is the `upstream`, on whatever port the stack publishes.
 
 ## Verifying the service is done
 

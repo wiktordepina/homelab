@@ -495,7 +495,14 @@ Before the first converge, because the role refuses to run without it. The token
 
 ### 2. Apply
 
-Dispatch the `_vm.yml` workflow for `218 - workstation`, then `_dns.yml` with `apply`. From a runner shell the equivalent is:
+One at a time, waiting for each to finish. `tf_action` matters: the default is `plan`, which goes green and changes nothing.
+
+```bash
+gh workflow run _vm.yml --ref main -f vmid="218 - workstation" -f tf_action=apply
+gh workflow run _dns.yml --ref main -f tf_action=apply
+```
+
+From a runner shell the equivalent is:
 
 ```bash
 ./run/execute_runner terraform_vm 218 apply
@@ -750,7 +757,7 @@ systemctl reset-failed claude-job@$job 2> /dev/null || true
 rm -r /var/lib/maitre-d/jobs/$job
 ```
 
-**Bumping maitre-d.** A release pins both maitred and the runner, and through `claude-agent-sdk` the Claude Code that jobs run. Set `maitre_d_version` and `maitre_d_commit` in `ansible/roles/maitre_d/defaults/main.yaml` to the new tag and its commit, check the release notes for a new mait-code pin (move `claude_workstation_mait_code_ref` in the same change) or a new bundled CLI, and converge 218: dispatch `_vm.yml` for `218 - workstation`, or `./run/execute_runner ansible_vm 218` from a runner shell. The converge reinstalls whichever of maitred and the runner reports another version. Then run the checks in [Check it](#7-maitre-d) and this test job again.
+**Bumping maitre-d.** A release pins both maitred and the runner, and through `claude-agent-sdk` the Claude Code that jobs run. Set `maitre_d_version` and `maitre_d_commit` in `ansible/roles/maitre_d/defaults/main.yaml` to the new tag and its commit, check the release notes for a new mait-code pin (move `claude_workstation_mait_code_ref` in the same change) or a new bundled CLI, and converge 218: dispatch `_vm.yml` for `218 - workstation` with `tf_action=apply`, or `./run/execute_runner ansible_vm 218` from a runner shell. The converge reinstalls whichever of maitred and the runner reports another version. Then run the checks in [Check it](#7-maitre-d) and this test job again.
 
 ### 9. Reading the web through ariel
 
@@ -876,12 +883,20 @@ To rotate the Brave key: add a new key on Brave's dashboard, swap the line, conv
 read -rs -p 'New Brave key: ' b; echo
 printf '%s\n' "$b" | ./run/pve-ssh 'read -r b && sed -i "/^export ARIEL_BRAVE_API_KEY=/d" /zpool/secrets/ariel.sh && printf "export ARIEL_BRAVE_API_KEY=%s\n" "$b" >> /zpool/secrets/ariel.sh'
 unset b
-./run/execute_runner ansible_lxc 219
+gh workflow run _lxc.yml --ref main -f vmid="219 - ariel" -f tf_action=apply
 ```
 
 ### 5. Apply
 
-Dispatch the `_lxc.yml` workflow for `219 - ariel`, then `_dns.yml` with `apply`, then `_lxc.yml` for `210 - prometheus` (the scrape jobs and the dashboard). From a runner shell:
+One at a time, waiting for each to finish. `tf_action` matters: the default is `plan`, which goes green and changes nothing.
+
+```bash
+gh workflow run _lxc.yml --ref main -f vmid="219 - ariel" -f tf_action=apply
+gh workflow run _dns.yml --ref main -f tf_action=apply
+gh workflow run _lxc.yml --ref main -f vmid="210 - prometheus" -f tf_action=apply   # scrape jobs and dashboard
+```
+
+From a runner shell:
 
 ```bash
 ./run/execute_runner terraform_lxc 219 apply
@@ -1097,7 +1112,16 @@ Mode `0644`, as for every secret here: the runner is unprivileged. To rotate a s
 
 ### 4. Apply
 
-Dispatch the `_lxc.yml` workflow for `220 - moebius`, then `_dns.yml` with `apply`, then `_lxc.yml` for `110` (the proxy's server block) and `210 - prometheus` (the scrape jobs). From a runner shell:
+One at a time, waiting for each to finish. `tf_action` matters: the default is `plan`, which goes green and changes nothing.
+
+```bash
+gh workflow run _lxc.yml --ref main -f vmid="220 - moebius" -f tf_action=apply
+gh workflow run _dns.yml --ref main -f tf_action=apply
+gh workflow run _lxc.yml --ref main -f vmid="110 - nginx" -f tf_action=apply        # the proxy's server block
+gh workflow run _lxc.yml --ref main -f vmid="210 - prometheus" -f tf_action=apply   # scrape jobs
+```
+
+From a runner shell:
 
 ```bash
 ./run/execute_runner terraform_lxc 220 apply

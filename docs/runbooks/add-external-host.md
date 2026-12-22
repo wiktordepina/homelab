@@ -29,7 +29,15 @@ A new external host touches the following layers. All of them belong in one comm
 
 ## Applying the changes
 
-Once the lockstep edits are committed and pushed, the GitHub Actions workflow in `.github/workflows/homelab_iac.yml` applies them. For applying a single host by hand from the runner:
+Merging deploys only the DNS record. Dispatch the host's configuration from the laptop:
+
+```bash
+gh workflow run _external_host.yml --ref main -f hostname=<hostname>
+gh run list --workflow _external_host.yml --limit 1
+gh run watch <run-id> --exit-status
+```
+
+This workflow has no `plan`: it always applies. The equivalent in a shell on the apply runner:
 
 ```bash
 # Per-external-host configuration
@@ -99,9 +107,10 @@ In `.github/workflows/homelab_iac.yml`, append `pi-01` to the external-host matr
 
 ### 4. Apply
 
+The merge applies the DNS record. Then:
+
 ```bash
-./run/execute_runner ansible_external_host pi-01
-./run/execute_runner terraform_dns apply
+gh workflow run _external_host.yml --ref main -f hostname=pi-01
 ```
 
 ### 5. Verify

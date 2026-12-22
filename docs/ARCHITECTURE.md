@@ -41,14 +41,21 @@ Establishing those inputs is out of scope for this documentation set and will be
 
 ## The control planes
 
-Four operational entry points cover everything the runner does. Each is invoked through the `run/execute_runner` wrapper script with a corresponding sub-command:
+Each entry point is invoked through the `run/execute_runner` wrapper script with a sub-command:
 
-- **Per-LXC provisioning** (`terraform_lxc`) — applies the Terraform plan that creates or shapes one container.
-- **Per-LXC configuration** (`ansible_lxc`) — runs the Ansible roles declared by one container's YAML.
-- **DNS** (`terraform_dns`) — applies the Terraform plan that owns the internal zones.
-- **Proxmox host configuration** (`ansible_pve`) — runs Ansible against the hypervisor itself.
+| Target | Create or shape | Configure |
+|---|---|---|
+| LXC container | `terraform_lxc` | `ansible_lxc` |
+| Virtual machine | `terraform_vm` | `ansible_vm` |
+| External host | by hand | `ansible_external_host` |
+| Proxmox host | by hand | `ansible_pve` |
+| Internal DNS zones | `terraform_dns` | n/a |
 
-Each control plane is single-purpose. There is no orchestrator that runs all of them together; ordering and lockstep are your responsibility when applying by hand, guided by the [add-service runbook](runbooks/add-service.md).
+A separate read-only `patch_report` runs weekly. Arguments are in the [runner toolbox reference](reference/runner-toolbox.md).
+
+Merging to `main` applies only two of these: the DNS zones, when their Terraform changes, and the Proxmox host playbook. Everything else waits for a workflow you dispatch, and the default action is `plan`, which changes nothing.
+
+Each control plane is single-purpose. The HomeLab IAC workflow dispatches all of them except the Proxmox host, but does not order one group after another; ordering and lockstep are your responsibility, guided by the [add-service runbook](runbooks/add-service.md).
 
 ## Fundamental principles
 

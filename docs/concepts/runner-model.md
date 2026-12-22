@@ -18,7 +18,7 @@ The distinction from CI runners is deliberate as well. They hold no credentials,
 
 ## The toolbox image
 
-The toolbox is a single container image that bundles every tool the homelab needs: Terraform, Ansible with the required collections, the linting tools, and the small wrapper scripts (`runner-toolbox/scripts/`) that compose them into the four control-plane operations.
+The toolbox is a single container image that bundles every tool the homelab needs: Terraform, Ansible with the required collections, the linting tools, and the small wrapper scripts (`runner-toolbox/scripts/`) that compose them into the control-plane operations.
 
 The image is built on the runner itself, from the `runner-toolbox/` sources in this repository. The codeowner deliberately does not push it to a registry. The reasons:
 
@@ -40,9 +40,9 @@ The split is the codeowner's answer to "how do I get a fast feedback loop withou
 
 ## How an apply is composed
 
-When the runner applies changes, it runs a workflow that invokes one or more of the four control-plane operations described in [architecture](architecture.md): per-LXC provisioning (`terraform_lxc`), per-LXC configuration (`ansible_lxc`), DNS (`terraform_dns`), host configuration (`ansible_pve`). Each is a small wrapper script under `runner-toolbox/scripts/` that pulls the relevant inputs from the per-container YAML or its equivalent, runs the right tool against the right state file, and returns a status.
+When the runner applies changes, it runs a workflow that invokes one or more of the control-plane operations listed in [ARCHITECTURE](../ARCHITECTURE.md#the-control-planes): provisioning and configuration for each kind of guest, DNS, and the Proxmox host. Each is a small wrapper script under `runner-toolbox/scripts/` that pulls the relevant inputs from the per-container YAML or its equivalent, runs the right tool against the right state file, and returns a status.
 
-There is no orchestrator that runs the four together. Lockstep across them is your responsibility when applying by hand, guided by the workflow definitions in `.github/workflows/` and the [add-service runbook](../runbooks/add-service.md). This is a deliberate choice by the codeowner: each operation is comprehensible on its own, and you stay in control of the order.
+One workflow can dispatch every guest and DNS together, but nothing orders them against each other, and the Proxmox host is always separate. Lockstep across them is your responsibility, guided by the workflow definitions in `.github/workflows/` and the [add-service runbook](../runbooks/add-service.md). This is a deliberate choice by the codeowner: each operation is comprehensible on its own, and you stay in control of the order.
 
 ## Why one runner is enough
 
