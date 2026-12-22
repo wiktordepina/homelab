@@ -18,6 +18,16 @@ For a stack, no VMID is allocated — the stack inherits the host LXC's identity
 
 A new LXC service touches the following layers. All of them belong in one commit; partial commits leave the homelab in a half-deployed state.
 
+| Layer | Edit | When | Applied by |
+|-------|------|------|------------|
+| Container | `config/lxc/<vmid>.yaml` | always | dispatch `<vmid>` |
+| Role or stack | `ansible/roles/<name>/`, `config/docker/<name>/` | if nothing existing fits | dispatch `<vmid>` |
+| Internal DNS | `terraform/dns/services.tf` | always | the merge |
+| Catalogue | `config/services.yaml` | browser UI | the merge (DNS), then dispatch `110` and `205` |
+| Monitoring | `ansible/roles/prometheus/files/prometheus.yaml` | exposes metrics | dispatch `210` |
+| CI | `homelab_iac.yml` matrix, `_lxc.yml` dropdown | always | nothing to apply |
+| Secrets | `/zpool/secrets/<name>.sh` on PVE | needs credentials | nothing, but set before the first dispatch of `<vmid>` |
+
 1. **Container declaration.** Add `config/lxc/<vmid>.yaml`, declaring the provisioning fields under `terraform:` and the Ansible roles under `ansible:` that should configure the container. The schema is in [reference/lxc-schema](../reference/lxc-schema.md).
 2. **Configuration role, if needed.** If no existing role fits, add one under `ansible/roles/<name>/`, following the standard role layout (`tasks/`, `handlers/`, `vars/`, `defaults/`, `templates/`, `files/`, `README.md`). Most services do not need a new role; they reuse `base`, the container runtime (`docker`), and a service-specific or generic role.
 3. **Internal DNS record.** Add an `A` record under `terraform/dns/services.tf` mapping `<hostname>.home.matagoth.com` to `10.20.1.<vmid>`. Without this, no other container can resolve the service by name.
@@ -309,6 +319,9 @@ A change that crosses planes still needs all the relevant operations; modifying 
 ## Removing a service
 
 Removal is the lockstep in reverse, and the order matters because some steps are reversible and others are not.
+
+> [!WARNING]
+> A `destroy` dispatch runs without asking for confirmation and takes the container's root disk with it. Dispatch `plan_destroy` first and check that only this container is listed.
 
 1. **Remove cross-cutting references first** — CI matrix, monitoring scrape, reverse-proxy entries, internal DNS records. Apply each through its respective control plane. None of these is destructive; the homelab tolerates being out of sync at this point.
 2. **Stop the workload** — for a stack, set its state to `destroyed` in the host LXC's `containers:` list and converge the host, which removes its containers and files but keeps its [named volumes](../reference/docker-stacks.md#lifecycle-states); for an LXC, this step is implicit in the next.

@@ -107,7 +107,10 @@ After insertion but before the replace command, the pool status shows the origin
 
 ## 3. Replace in ZFS
 
-Use the pool's replace operation, naming the failed disk by the GUID you noted in step 1 (since the by-id path is no longer recognised) and the new disk by its stable identifier:
+Use the pool's replace operation, naming the failed disk by the GUID you noted in step 1 (since the by-id path is no longer recognised) and the new disk by its stable identifier.
+
+> [!WARNING]
+> Until the resilver finishes, one more disk failure loses the pool. Check both IDs against `zpool status` before running this, and avoid heavy writes until it completes.
 
 ```bash
 zpool replace zpool <old-guid> /dev/disk/by-id/<new-disk-id>

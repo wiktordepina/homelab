@@ -63,7 +63,12 @@ Dry run, with the packages substituted:
 ./run/pve-ssh 'apt-get -s purge <packages> | grep -E "^(Purg|Remv)"'
 ```
 
-Expect one `Purg` line per named package and nothing else. Then purge:
+Expect one `Purg` line per named package and nothing else.
+
+> [!CAUTION]
+> Stop if the dry run lists anything you did not name, above all `proxmox-ve` or `proxmox-default-kernel`. Never purge the kernel `uname -r` prints.
+
+Then purge:
 
 ```bash
 ./run/pve-ssh 'DEBIAN_FRONTEND=noninteractive apt-get purge -y <packages>'

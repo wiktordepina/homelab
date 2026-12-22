@@ -10,6 +10,17 @@ The runbook is deliberately not exhaustive. Failures specific to one service bel
 
 A new service has been provisioned and configured, but trying to reach it fails. The cause is almost always a missing piece of the lockstep checklist; see [add-service](add-service.md).
 
+```mermaid
+flowchart TD
+    A{"Reach it by IP?"} -- "no" --> A1["Container or service is down,<br/>or the wrong address"]
+    A -- "yes" --> B{"By its home.matagoth.com name?"}
+    B -- "no" --> B1["Record missing, or<br/>DNS not applied"]
+    B -- "yes" --> C{"By its homelab.matagoth.com name?"}
+    C -- "does not resolve,<br/>or wrong site" --> C1["Catalogue entry missing, or<br/>DNS or 110 not applied"]
+    C -- "error page" --> C2["Backend must trust<br/>the proxy"]
+    C -- "loads, never updates" --> C3["WebSocket upgrade<br/>not forwarded"]
+```
+
 **Reach by IP works, reach by name does not.** The internal DNS record was not added or DNS was not applied. Check the internal zone for the service's hostname; if it is missing, edit the zone file and apply DNS. If the record is there but resolution fails, the issue is on the resolver side rather than the records side. Guests ask the router (`10.20.0.1`), which passes internal names to the nameserver on `201`. Ask each in turn:
 
 ```bash

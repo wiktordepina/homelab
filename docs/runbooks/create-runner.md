@@ -2,7 +2,18 @@
 
 Runners come in two kinds, each with a VMID range of its own: `500–599` for CI runners and `600–699` for apply runners.
 
-- **Apply runners** execute this repository's own IaC: Terraform applies, Ansible runs, secret access, state mutation. They are GitHub Actions runners, they carry the `/pve/secrets` and `/pve/terraform` mounts, and they are the only execution surface the homelab has. `500` (`github-worker`) is the current one; it predates the range split and is being replaced by `600`.
+| | CI runner | Apply runner |
+|---|---|---|
+| VMIDs | `500-599` | `600-699` |
+| Current | `501`, `502` | `600` |
+| Address | `10.20.5.<vmid - 499>` | `10.20.6.<vmid - 599>` |
+| Runs jobs for | repositories on Forgejo | this repository, on GitHub |
+| `/pve/secrets`, `/pve/terraform` | never | both, required |
+| Created and converged by | `terraform_lxc`, `ansible_lxc` | `bootstrap/apply-runner` from the laptop |
+| Pairing | secret minted once, kept in the secrets store | one-hour token, pasted once |
+| Procedure | [CI runner](#forgejo-actions-ci-runner) | [Apply runner](#github-actions-apply-runner) |
+
+- **Apply runners** execute this repository's own IaC: Terraform applies, Ansible runs, secret access, state mutation. They are GitHub Actions runners, they carry the `/pve/secrets` and `/pve/terraform` mounts, and they are the only execution surface the homelab has. `600` (`github-runner`) is the current one.
 - **CI runners** execute workflows belonging to repositories hosted on the homelab Forgejo. They are Forgejo Actions runners, they carry **no** secret or state mounts, and they can apply nothing. `501` (`forge-runner`) and `502` (`forge-runner-2`) are the current ones.
 
 The distinction matters because a runner runs whatever a workflow tells it to. An apply runner is trusted with the credentials that change the homelab; a CI runner must not be, or every repository on the forge inherits that trust. Do not add the secret mounts to a CI runner to make something work — the thing that needs them belongs on an apply runner.

@@ -4,6 +4,15 @@
 
 Forgejo runs as a native binary in LXC 216 at `10.20.1.216`, configured by the `forgejo` Ansible role, and hosts the git repositories that are not on GitHub. Forgejo Actions runs their CI on the runners in 501 and 502 — see [create-runner](../create-runner.md) for that pairing, which is a separate procedure.
 
+## Who holds what
+
+| Account | Team | Permission and units | Repositories | Token scopes | Token lives in |
+|---|---|---|---|---|---|
+| `forge-ci` | `ci` | write: code, pulls | Only those holding `FORGE_CI_TOKEN` | `write:repository` | Actions secret on each repository |
+| `matabot` | `agents` | write: code, pulls, issues | Granted one by one | `write:repository`, `write:issue`, `read:user` | `/zpool/secrets/claude_workstation.sh` |
+| `forge-deploy` | `deploy` | read: code, releases | Those a host deploys | `read:repository` | One token per role in `/zpool/secrets/` |
+| `matagoth` | owner | admin | All | - | Nowhere; minted when needed |
+
 ## 1. The organisation and the `ci` team
 
 Repositories that carry CI live in the `matagoth-zaibatsu` organisation, not under the `matagoth` user. The reason is `forge-ci` (below): it is not an admin and every repository is private, so it must be granted access explicitly, and an organisation team is where those grants live. They are deliberately made one repository at a time rather than inherited by every repository, because a team's access is only as contained as the token that carries it.
@@ -42,7 +51,10 @@ Code and pulls are what `forge-ci` uses: it opens pull requests. Releases are le
 
 What keeping `ci` to named repositories buys is containment: the token is readable by every workflow on a repository that holds it, and a leaked copy reaches the repositories in this team and no others.
 
-On a forge where the team already exists covering every repository, or with the releases unit, narrow it in place. **`permission` must be in the body.** The edit endpoint only reads `includes_all_repositories` when `permission` is also sent, and without it the call still answers `200`, applies the units and silently leaves the flag on:
+On a forge where the team already exists covering every repository, or with the releases unit, narrow it in place.
+
+> [!WARNING]
+> **`permission` must be in the body.** The edit endpoint only reads `includes_all_repositories` when `permission` is also sent, and without it the call still answers `200`, applies the units and silently leaves the flag on.
 
 ```bash
 curl -X PATCH \
