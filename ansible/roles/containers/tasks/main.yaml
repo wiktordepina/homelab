@@ -5,14 +5,25 @@
   loop_control:
     loop_var: container
 
-- name: Stop container
-  ansible.builtin.command: "docker compose -f /containers/{{ item.name }}/docker-compose.yaml down"
+# A stack that is not `up` is never copied to the host, so on a rebuilt host, or
+# once a destroyed stack is gone, there is no compose file to run `down` with.
+- name: Look for the compose files of stacks that should not run
+  ansible.builtin.stat:
+    path: "/containers/{{ item.name }}/docker-compose.yaml"
   when: item.state != "up"
   loop: "{{ containers }}"
+  register: stopped_stacks
 
-- name: Remove container config
+- name: Stop container
+  ansible.builtin.command: "docker compose -f /containers/{{ item.item.name }}/docker-compose.yaml down"
+  when: item.stat.exists | default(false)
+  loop: "{{ stopped_stacks.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+- name: Remove the files of destroyed stacks
   ansible.builtin.file:
-    path: /etc/foo
+    path: "/containers/{{ item.name }}"
     state: absent
   when: item.state == "destroyed"
   loop: "{{ containers }}"
