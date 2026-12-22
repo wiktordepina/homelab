@@ -38,11 +38,11 @@ Allocating a VMID is a small act of design: pick a free number in the appropriat
 
 ## Internal name resolution
 
-Containers resolve internal names through a homelab-resident nameserver, not through the upstream router's resolver. The internal zone exists so that services can find each other by name without depending on anything outside the homelab. Anyone on the LAN, configured to use the same nameserver, sees the same names.
+Guests send every lookup to the upstream router's resolver. The router answers external names itself and passes queries for the internal zones to a nameserver inside the homelab, which is authoritative for those zones and answers nothing else. The internal zones exist so that services can find each other by name.
 
-Containers also resolve external names through the same internal resolver, which forwards upstream. There is no split-horizon or per-container resolver configuration; everything goes through the one nameserver. If it is down, the homelab cannot resolve names — that is a risk the codeowner accepts, mitigated by keeping the resolver simple.
+The two halves fail differently. If the internal nameserver is down, homelab names stop resolving and external names carry on. If the router's resolver is down, nothing resolves. The codeowner accepts both risks and keeps each piece simple.
 
-The Proxmox host does not use the internal resolver. It resolves names through its own upstream configuration. This is occasionally surprising when troubleshooting from the host, and is a deliberate choice by the codeowner: the host's reachability should not depend on a service running on top of itself.
+The Proxmox host uses the router's resolver as well, so it sees the same names as the guests. It does not depend on any guest for this: with the internal nameserver down, the host loses homelab names and nothing else.
 
 ## Traffic flow at a glance
 
