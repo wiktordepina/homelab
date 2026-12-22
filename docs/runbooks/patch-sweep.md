@@ -74,7 +74,8 @@ yq '.pve_extra' config/lxc/<vmid>.yaml
 
 `df` names the dataset holding a mount's host path. Some services keep their data in a plain directory on the root `zpool` dataset (Home Assistant's `/zpool/homeassistant`, for one), so that snapshot is `zpool@pre-sweep-<yyyy-mm-dd>`, non-recursive. Snapshots cost nothing until the data changes.
 
-A dispatch with `tf_action=apply` runs `terraform apply` before Ansible, with no confirmation. If the host's YAML has changed since its last apply, or the container drifted, the patch converge becomes a reshape. When in doubt, dispatch `tf_action=plan` first and read the plan.
+> [!WARNING]
+> A dispatch with `tf_action=apply` runs `terraform apply` before Ansible, with no confirmation. If the host's YAML has changed since its last apply, or the container drifted, the patch converge becomes a reshape. When in doubt, dispatch `tf_action=plan` first and read the plan.
 
 Probe, converge, probe again, one host at a time:
 

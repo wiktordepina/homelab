@@ -16,6 +16,19 @@ The renewal mechanism uses a Cloudflare API token for the DNS-01 challenge again
 
 The most useful first step is to confirm the failure mode. Three states are possible.
 
+```mermaid
+flowchart TD
+    A["Expiry of cert.pem on 110"] -- "more than 30 days" --> B{"Does nginx serve<br/>the same date?"}
+    B -- "yes" --> OK["Healthy, stop here"]
+    B -- "no" --> R["Reload nginx,<br/>check the deploy hook"]
+    A -- "less than 30 days" --> C{"certbot-renew.timer<br/>active?"}
+    C -- "no" --> T["Converge 110"]
+    C -- "yes" --> L{"Error in the<br/>certbot log"}
+    L -- "propagation" --> P["Longer propagation wait"]
+    L -- "credentials" --> K["New Cloudflare token"]
+    L -- "rate limit" --> W["Wait, test with --staging"]
+```
+
 **Renewal succeeded recently and the certificate is fresh.** Check the certificate's expiry; if it is months away, the system is healthy and there is nothing to do.
 
 ```bash
