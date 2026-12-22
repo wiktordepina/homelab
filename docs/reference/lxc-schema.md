@@ -81,8 +81,10 @@ A small inline-tasks form exists for one-off configuration that does not justify
 
 The VMID space is partitioned by purpose: `100–199` for infrastructure containers, `200–499` for applications, `500–599` for CI runners, `600–699` for apply runners. The ranges are conventions, not enforced limits, and exist so that anyone looking at a number can immediately tell what kind of container it is. See [concepts/networking](../concepts/networking.md) for the addressing model that the VMID feeds into.
 
-Application guests take the address `10.20.1.<vmid>`. That caps the usable VMIDs in their range at `255`: nothing defines an address for `256-499`, so settle a rule before using one. The infrastructure containers have fixed, memorable addresses instead: `100` is `10.20.1.1` and `110` is `10.20.1.10`. Runners cannot follow the mapping, because their VMIDs do not fit in an octet, so each runner range has a subnet of its own:
+The address follows from the VMID, by a rule per range:
 
+- Infrastructure containers have fixed, memorable addresses: `100` is `10.20.1.1` and `110` is `10.20.1.10`.
+- Applications take `10.20.1.0 + <vmid>`. Up to `255` that is `10.20.1.<vmid>`; above it the address rolls over to `10.20.2.<vmid - 256>`, so `300` is `10.20.2.44`. Skip `255` and `256`: `10.20.1.255` and `10.20.2.0` are valid in a `/16`, but some software refuses addresses ending in `.255` or `.0`.
 - CI runners take `10.20.5.<vmid - 499>`: `501` is `10.20.5.2`, `502` is `10.20.5.3`.
 - Apply runners take `10.20.6.<vmid - 599>`: `600` is `10.20.6.1`.
 

@@ -32,7 +32,7 @@ The VMID space is partitioned by purpose, not by allocation. The ranges are conv
 
 The two kinds of runner are split because they hold different trust. A number that says which kind it is says what the container can reach, without anyone having to check.
 
-A VMID over 255 does not fit in an octet, so the mapping above only reaches that far. Applications stay at 255 or below; nothing defines an address for the rest of their range. Runners are always above it, so each runner range occupies a subnet of its own, indexed by position within the range rather than by the whole VMID. The address is still derivable from the number; the arithmetic is just different, and [reference/lxc-schema](../reference/lxc-schema.md) records it.
+The mapping is an offset from `10.20.1.0`, so an application numbered above 255 rolls over into the next subnet instead of running out of octet: 255 is followed by `10.20.2.0`. Runners do not roll over. Each runner range occupies a subnet of its own, indexed by position within the range rather than by the whole VMID. The address is still derivable from the number; the arithmetic is just different, and [reference/lxc-schema](../reference/lxc-schema.md) records it.
 
 Allocating a VMID is a small act of design: pick a free number in the appropriate range and that number becomes the service's identity for as long as the service exists.
 
