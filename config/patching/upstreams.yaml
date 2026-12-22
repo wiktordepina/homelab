@@ -97,12 +97,6 @@ pins:
     source: github
     repo: jokob-sk/NetAlertX
 
-  - name: netbox-docker
-    file: config/docker/netbox/docker-compose.yaml
-    pattern: 'netbox:v[0-9.]+-([0-9.]+)'
-    source: github
-    repo: netbox-community/netbox-docker
-
   - name: Terraform (toolbox)
     file: runner-toolbox/Dockerfile
     pattern: 'TERRAFORM_VERSION=([0-9.]+)'

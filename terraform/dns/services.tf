@@ -54,24 +54,10 @@ resource "dns_a_record_set" "netalertx" {
   ttl       = 500
 }
 
-resource "dns_a_record_set" "netbox" {
-  zone      = "home.matagoth.com."
-  name      = "netbox"
-  addresses = ["10.20.1.215"]
-  ttl       = 500
-}
-
 resource "dns_a_record_set" "forge" {
   zone      = "home.matagoth.com."
   name      = "forge"
   addresses = ["10.20.1.216"]
-  ttl       = 500
-}
-
-resource "dns_a_record_set" "hermes" {
-  zone      = "home.matagoth.com."
-  name      = "hermes"
-  addresses = ["10.20.1.217"]
   ttl       = 500
 }
 
