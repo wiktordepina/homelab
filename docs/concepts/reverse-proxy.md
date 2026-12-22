@@ -16,6 +16,19 @@ Each homelab service could in principle run its own TLS. The proxy exists so tha
 
 A consequence is that the path between the proxy and the backend is plain HTTP. The codeowner accepts this because the path is on the LAN, between containers on the same host. If the threat model ever requires container-to-container encryption, the model has to change; today it does not.
 
+## When a service half-works
+
+Start from the symptom. The two sections below explain the first three rows.
+
+| What you see | Likely cause | Where to fix it |
+|---|---|---|
+| The page loads, then nothing updates | Upgrade headers or HTTP/1.1 missing | Proxy |
+| Redirects go to `http://` or to an IP address | Backend does not trust the proxy's headers | Backend |
+| Login or OAuth fails with an origin mismatch | Backend does not trust the proxy's headers | Backend |
+| `403` on some machines only | The name is restricted to certain clients | Service catalogue |
+| `413` on a large upload | nginx's upload limit | Proxy |
+| Works by address, no such name | Missing from the service catalogue | Service catalogue |
+
 ## The WebSocket-class footgun
 
 A recurring problem with naive reverse-proxy configuration is that **services with live state do not work**. You deploy the service, the page loads, and then nothing updates — clicks have no effect, dashboards stay frozen, new events never appear. The cause is almost always the same: the proxy is stripping the headers and protocol upgrade that real-time browsers need.
