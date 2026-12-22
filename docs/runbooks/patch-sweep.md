@@ -29,8 +29,8 @@ Every line of the report falls into one of five buckets. Work through them in th
 | Bucket | Report section | Action |
 |---|---|---|
 | Already handled | Security column, on a host with unattended-upgrades | Leave it, unless it has sat for more than two days |
-| Converge | Other column, Container images | Converge the host |
-| Pin bump | Pinned components | Branch, bump, PR, converge |
+| Converge | Other column, Container images (`newer image on the registry`) | Converge the host |
+| Pin bump | Pinned components, Container images (`tag rebuilt upstream`) | Branch, bump, PR, converge |
 | Restart debt | Restart / reboot column | Restart services, or reboot the guest |
 | Kernel and PVE | `kernel:` lines, the `pve` row | Reboot the VM; PVE by hand |
 
@@ -93,6 +93,7 @@ Converged with care, or not at all:
 
 - **Hosts running moving tags** (for example Open WebUI's `main` on 207, Home Assistant's `stable` on 206, the `latest` stacks on 205) pull whatever upstream has published when converged. Snapshot first and check the service afterwards.
 - **Apply runners (600-699)** are converged only with `bootstrap/apply-runner converge <vmid>` from a checkout of `origin/main`; see the [create-runner runbook](create-runner.md). The report does not probe them.
+- **Parked guests** (`start_on_boot: false`, today 220) are not probed either. Do not converge one just to patch it, because an apply starts it; it catches up when it is brought back.
 
 Known converge failures:
 
@@ -104,6 +105,20 @@ When a stack moves from a moving tag to a digest pin, remove the old tag on the 
 ```bash
 ./run/host-ssh <vmid> 'docker image rm <image>:<old-tag>'
 ```
+
+To go back, stop the guest and roll back its root disk and its own datasets. `zfs rollback` refuses if a newer snapshot exists; do not add `-r` without checking what it would delete:
+
+```bash
+./run/pve-ssh 'pct stop <vmid> && zfs rollback zpool/subvol-<vmid>-disk-0@pre-sweep-<yyyy-mm-dd> && pct start <vmid>'
+```
+
+Never roll back `zpool` itself: it holds other services' data. Copy the one directory out of the snapshot instead, with the guest stopped:
+
+```bash
+./run/pve-ssh 'rsync -a --delete /zpool/.zfs/snapshot/pre-sweep-<yyyy-mm-dd>/homeassistant/ /zpool/homeassistant/'
+```
+
+Then pin the image to the version that worked, or the next converge pulls the bad one again.
 
 Afterwards, delete the snapshots once the services are confirmed healthy:
 
@@ -120,7 +135,14 @@ A pinned component moves only when its pin does. For each one behind:
 2. On a topic branch, bump the pin and anything pinned with it (a checksum, a URL). One commit per component.
 3. Lint, open a PR, merge, then converge the hosts that use it as in step 4.
 
-Pins and where their upstream lives are listed in `config/patching/upstreams.yaml`. A new pin is only watched once it has an entry there.
+For a rebuilt tag (`tag rebuilt upstream`) the version stays the same and only the digest moves. A converge does not clear that row. Get the new digest with:
+
+```bash
+docker buildx imagetools inspect <image>:<tag> | awk '/^Digest:/{print $2}'
+# sha256:...
+```
+
+Pins and where their upstream lives are listed in `config/patching/upstreams.yaml`. A pin is only watched once it has an entry there. Prometheus, `graphite_exporter`, ariel's SearXNG image and the workstation's `fj` have none today, so check those by hand.
 
 ## 6. Restart debt
 
@@ -149,7 +171,7 @@ A `kernel:` line on a VM means it runs an older kernel than the newest installed
 PVE takes only Debian security updates unattended; Proxmox packages and kernels arrive by hand:
 
 ```bash
-./run/pve-ssh 'apt update && apt full-upgrade'
+./run/pve-ssh -t 'apt update && apt full-upgrade'   # -t: apt may ask about a changed config file
 ```
 
 Always `full-upgrade` on PVE, never `upgrade`, which can hold back packages that need new dependencies.
@@ -158,11 +180,19 @@ Before rebooting into a new kernel, confirm the NVIDIA module was built for it:
 
 ```bash
 ./run/pve-ssh 'ls /boot/vmlinuz-*; dkms status'
+./run/pve-ssh gpu-drivers-module-check        # prints nothing when every kernel has the module
 ```
 
 Every kernel that can boot needs a line `nvidia-tesla-535/<version>, <kernel>, x86_64: installed`. If the new kernel has none, do not reboot: the host comes up without its GPU and the GPU containers fail.
 
-Reboot, then check:
+The reboot takes every guest down, including DNS, the proxy and the apply runner, so names do not resolve and no workflow can run until they are back. `./run/pve-ssh` uses a bare address and keeps working. Check that nothing is applying, then reboot:
+
+```bash
+gh run list --status in_progress
+./run/pve-ssh 'systemctl reboot'
+```
+
+Then check:
 
 ```bash
 ./run/pve-ssh 'uname -r; nvidia-smi -L; systemctl --failed --no-legend; pct list; qm list'
