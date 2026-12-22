@@ -96,6 +96,15 @@ Configure the tool to use `HTTPS_PROXY` (it is already in every job's environmen
 
 The CI run is green, but the change does not appear to have taken effect.
 
+**The run was a plan.** The dispatch default is `plan`: Terraform only previews and Ansible is skipped. The run's title says which it was, for example `LXC 206 - homeassistant (plan)`. Dispatch again with `apply`:
+
+```bash
+gh run list --workflow _lxc.yml --limit 5
+gh workflow run _lxc.yml --ref main -f vmid="<vmid> - <hostname>" -f tf_action=apply
+```
+
+**Nothing was dispatched.** Merging applies only `terraform/dns/` changes and `config/pve/playbook.yaml`. Everything else waits for a dispatch, so a green check on `main` is usually only lint.
+
 **Only one of the relevant control planes was applied.** The workflow's matrix includes the layers that were edited, but if a cross-cutting layer was edited (DNS, reverse proxy, monitoring) and the workflow does not include it, the change committed without being applied. Check the workflow definition against the layers that were edited in the commit.
 
 **The change was applied but caching is in the way.** Browser caches and DNS caches both routinely conceal a successful change. A hard reload, a new browser session, or waiting for the relevant TTL to expire usually clears it. If the homelab's internal resolver is itself caching aggressively, reduce the record's TTL for the next change cycle.

@@ -4,7 +4,7 @@ This document expands on the orientation in [ARCHITECTURE](../ARCHITECTURE.md). 
 
 ## The IaC loop
 
-The system reconciles itself in three layers, applied in sequence by you when running the wrapper by hand, or by GitHub Actions on push.
+The system reconciles itself in three layers, applied in sequence by you when running the wrapper by hand, or by a workflow you dispatch after merging.
 
 **The container exists.** A Terraform plan under `terraform/lxc/`, parameterised by a single per-container YAML in `config/lxc/`, asks the Proxmox provider to create or shape an LXC container. This is provisioning: container ID, hostname, resources, mounts, network attachment. It is idempotent — the second apply is a no-op unless the YAML changed.
 
@@ -24,7 +24,7 @@ The single per-container YAML acts as the bridge. It is consumed by both control
 
 There is one place in the homelab where applies happen: the self-hosted GitHub Actions runner. The runner has the secrets, has the Terraform state, has SSH access to the containers, and has the Proxmox API token. A laptop has none of these and is intentionally kept that way.
 
-The practical consequence is that the local development loop is read-only: lint the YAML, lint the playbooks, lint the Terraform, push, let CI apply. The tradeoff is a slower iteration cycle. The codeowner accepts this tradeoff because the alternative is sprinkling credentials across machines, which is exactly what the codeowner chose not to do.
+The practical consequence is that the local development loop is read-only: lint the YAML, lint the playbooks, lint the Terraform, push, merge, then dispatch the apply. The tradeoff is a slower iteration cycle. The codeowner accepts this tradeoff because the alternative is sprinkling credentials across machines, which is exactly what the codeowner chose not to do.
 
 See [runner-model](runner-model.md) and [secrets-and-state](secrets-and-state.md) for the consequences of this boundary.
 
