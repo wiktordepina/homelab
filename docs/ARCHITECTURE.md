@@ -53,7 +53,7 @@ Each entry point is invoked through the `run/execute_runner` wrapper script with
 
 A separate read-only `patch_report` runs weekly. Arguments are in the [runner toolbox reference](reference/runner-toolbox.md).
 
-Merging to `main` applies only two of these: the DNS zones, when their Terraform changes, and the Proxmox host playbook. Everything else waits for a workflow you dispatch, and the default action is `plan`, which changes nothing.
+Merging to `main` applies only two of these: the DNS zones, when their Terraform or the service catalogue changes, and the Proxmox host playbook. Everything else waits for a workflow you dispatch, and the default action is `plan`, which changes nothing.
 
 Each control plane is single-purpose. The HomeLab IAC workflow dispatches all of them except the Proxmox host, but does not order one group after another; ordering and lockstep are your responsibility, guided by the [add-service runbook](runbooks/add-service.md).
 

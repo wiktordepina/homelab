@@ -34,6 +34,8 @@ on:
       - main
     paths:
       - 'terraform/dns/**'
+      # The proxied names are generated from the catalogue.
+      - 'config/services.yaml'
 
 concurrency: dns
 
