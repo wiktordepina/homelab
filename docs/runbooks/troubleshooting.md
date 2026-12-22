@@ -10,7 +10,14 @@ The runbook is deliberately not exhaustive. Failures specific to one service bel
 
 A new service has been provisioned and configured, but trying to reach it fails. The cause is almost always a missing piece of the lockstep checklist; see [add-service](add-service.md).
 
-**Reach by IP works, reach by name does not.** The internal DNS record was not added or DNS was not applied. Check the internal zone for the service's hostname; if it is missing, edit the zone file and apply DNS. If the record is there but resolution fails, the issue is on the resolver side rather than the records side.
+**Reach by IP works, reach by name does not.** The internal DNS record was not added or DNS was not applied. Check the internal zone for the service's hostname; if it is missing, edit the zone file and apply DNS. If the record is there but resolution fails, the issue is on the resolver side rather than the records side. Guests ask the router (`10.20.0.1`), which passes internal names to the nameserver on `201`. Ask each in turn:
+
+```bash
+dig +short @10.20.0.1 <hostname>.home.matagoth.com                         # the router
+./run/host-ssh 201 'dig +short @127.0.0.1 <hostname>.home.matagoth.com'    # the nameserver
+```
+
+An answer from the second but not the first points at the router's forwarding or its cache. Do not query `201` from the laptop: it answers only its own subnet and returns `REFUSED` to everyone else, which looks like a fault and is not one.
 
 **Reach by name works, reach via the proxy does not.** The record, the proxy block and the dashboard tile all come from one entry in `config/services.yaml`, but each is applied separately. If the name does not resolve, the DNS run that the merge started failed or never ran. If it resolves but the proxy does not answer for it, `110` has not been converged since the entry was added.
 
