@@ -10,19 +10,19 @@ The homelab is owned and operated by the codeowner (@wiktordepina). Decisions an
 
 ## What this is
 
-A single Proxmox VE host running a collection of LXC containers, one per service, declared and reconciled by Terraform and Ansible. The repository is the source of truth for everything that lives on the Proxmox host; nothing of significance is configured by hand on the host itself.
+A single Proxmox VE host running a collection of LXC containers and a few VMs, broadly one per service, plus an external host for hardware the server lacks. All of it is declared and reconciled by Terraform and Ansible. The repository is the source of truth for everything that lives on the Proxmox host; nothing of significance is configured by hand on the host itself.
 
 The system is small enough to fit in one head, and the documentation is deliberately kept at that scale. Where a decision is non-obvious, the rationale lives next to the description.
 
 ## The model in one paragraph
 
-Each service is described by a single YAML file in `config/lxc/`, keyed by its container ID. That file feeds two control planes: Terraform creates and shapes the container on Proxmox, and Ansible configures it once it exists. Cross-cutting concerns — internal DNS, the LAN-side reverse proxy, public exposure, monitoring — are declared separately and updated in lockstep when a service is added or removed. Everything is executed inside a purpose-built container image (the *runner toolbox*, built from `runner-toolbox/`) on a self-hosted GitHub Actions runner; that runner is the only place secrets and state exist.
+Each service is described by a single YAML file in `config/lxc/` (or `config/vm/`), keyed by its VMID. That file feeds two control planes: Terraform creates and shapes the guest on Proxmox, and Ansible configures it once it exists. Cross-cutting concerns — internal DNS, the LAN-side reverse proxy, public exposure, monitoring — are declared separately and updated in lockstep when a service is added or removed. Everything is executed inside a purpose-built container image (the *runner toolbox*, built from `runner-toolbox/`) on a self-hosted GitHub Actions runner; that runner is the only place secrets and state exist.
 
 ## Boundaries
 
 Some boundaries are load-bearing. They explain why parts of the system look the way they do.
 
-**Host vs. container.** The Proxmox host is treated as a hypervisor, not as a service host. Services run in LXC containers, never directly on the host. The host has its own narrow Ansible target for hypervisor-level concerns; everything else stays in containers.
+**Host vs. container.** The Proxmox host is treated as a hypervisor, not as a service host. Services run in LXC containers or VMs, never directly on the host. The host has its own narrow Ansible target for hypervisor-level concerns; everything else stays in the guests.
 
 **Runner vs. laptop.** The full execution path — Terraform applies, Ansible runs, secret access, state mutation — only exists on the runner. A developer laptop can lint and reason about the code, but it cannot apply changes. This is a deliberate choice by the codeowner and is discussed in [concepts/runner-model](concepts/runner-model.md) and [concepts/secrets-and-state](concepts/secrets-and-state.md).
 

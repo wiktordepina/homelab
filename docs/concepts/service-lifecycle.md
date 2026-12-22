@@ -1,6 +1,6 @@
 # Service lifecycle
 
-A *service* in the homelab is an LXC container with a purpose, plus the supporting cross-cutting entries that make it discoverable, reachable, monitored, and deployable. A service exists when all of those exist; it does not exist when only some of them do.
+A *service* in the homelab is a workload with a purpose, usually in its own LXC container, sometimes in a VM or as a stack on a shared host, plus the supporting entries that make it discoverable, reachable, monitored, and deployable. A service exists when all of those exist; it does not exist when only some of them do.
 
 This document describes the lifecycle abstractly. The concrete walkthrough for adding a service is in [runbooks/add-service](../runbooks/add-service.md).
 
@@ -16,7 +16,7 @@ The mitigation is a checklist that names every layer. The checklist is the runbo
 
 A new service typically requires changes across the following layers. Each is described conceptually here; the runbook gives the procedural detail.
 
-**Container declaration.** A YAML file at `config/lxc/<vmid>.yaml`, declaring the container's resources, mounts, and the Ansible roles that should configure it. This is the bridge between the two control planes; everything else either feeds into it or follows from it.
+**Guest declaration.** A YAML file named after the VMID, in `config/lxc/` or `config/vm/`, declaring the guest's resources, mounts, and the Ansible roles that should configure it. This is the bridge between the two control planes; everything else either feeds into it or follows from it. A stack on a shared host has none of its own: it is an entry in its host's file.
 
 **Configuration role.** If the service needs anything beyond what a generic role provides (package install, configuration files, systemd units), a dedicated Ansible role is added, following the standard role layout.
 
