@@ -4,7 +4,7 @@ The homelab has one execution surface for applies: a self-hosted GitHub Actions 
 
 ## The runner is the only place applies happen
 
-Every operation that mutates the homelab — Terraform applies against Proxmox, Ansible runs against containers, DNS updates, certificate operations — happens on the runner, inside a purpose-built container image (the *toolbox*). Nothing applies from a developer machine. This is the single most important fact about the model and the rest of this document follows from it.
+Every operation that mutates the homelab — Terraform applies against Proxmox, Ansible runs against containers, DNS updates — happens on the runner, inside a purpose-built container image (the *toolbox*). Nothing applies from a developer machine. This is the single most important fact about the model and the rest of this document follows from it.
 
 The reasons are covered in [secrets-and-state](secrets-and-state.md): credentials and Terraform state live only on the host, mounted only into the runner. Anywhere else, applies simply cannot work because the inputs are not there.
 
@@ -19,7 +19,7 @@ The reasons are covered in [secrets-and-state](secrets-and-state.md): credential
 
 There is one exception to that rule, and it is the runner itself. An apply runner cannot be provisioned by the process it hosts. The first one has nothing to provision it. After that, a job reshaping the container it runs in can destroy or restart the machine underneath itself, and the provisioning tooling would happily plan exactly that. So the ordinary provisioning and configuration operations refuse apply runners outright. Instead, apply runners are created and re-configured by a small bootstrap run from a developer machine, which drives the hypervisor directly and configures the new container from the inside.
 
-The exception is kept narrow on purpose. The bootstrap carries no secrets and no state: those stay on the host and reach a runner only through its mounts, exactly as before. The only credential passing through the developer machine is the one-time registration token the forge issues to a human. There is still one definition of what a runner *is*. The bootstrap applies the same configuration code everything else uses; it contributes only the steps no runner can do for itself. And because an apply runner holds nothing of its own, rebuilding one is cheap, which in turn keeps the bootstrap exercised rather than left to rot until the day it is needed.
+The exception is kept narrow on purpose. The bootstrap carries no secrets and no state: those stay on the host and reach a runner only through its mounts, exactly as before. The only credential passing through the developer machine is the one-time registration token GitHub issues to a human. There is still one definition of what a runner *is*. The bootstrap applies the same configuration code everything else uses; it contributes only the steps no runner can do for itself. And because an apply runner holds nothing of its own, rebuilding one is cheap, which in turn keeps the bootstrap exercised rather than left to rot until the day it is needed.
 
 The distinction from CI runners is deliberate as well. They hold no credentials, so provisioning them from a job risks nothing, and they go through the ordinary path like any other container.
 
@@ -31,7 +31,7 @@ The image is built on the runner itself, from sources in this repository. The co
 
 - **No public attack surface.** The image contains nothing secret, but publishing it would invite questions about supply-chain trust that the homelab does not need to answer.
 - **No version drift.** The image that built last week does not need to be hunted down. A fresh build from the current commit is always the right artefact.
-- **No registry dependency.** The homelab can apply changes without depending on any external service beyond GitHub itself.
+- **No registry to run.** There is no image to publish, authenticate to or clean up. Applies still need the internet: Terraform fetches its provider on each run, and a new image needs its package sources.
 
 The image a job runs is always the one built from the commit it is applying. Each runner builds it the first time a job needs it, and keeps it until the toolbox sources change. With more than one runner, none of them can be left on an older toolbox than the others, and an apply can never race a rebuild. The cost is that the first job on a new runner, and the first after each toolbox change, waits for a build.
 
@@ -39,7 +39,7 @@ The image a job runs is always the one built from the commit it is applying. Eac
 
 There is a sharp line between operations that need state and secrets and operations that do not.
 
-**Lint** (invoked via `./run/lint`) is read-only: it parses YAML, validates Terraform syntax, runs the Ansible playbook syntax checker, and checks formatting. It needs neither secrets nor state, only the source tree. It runs on a developer machine (against a locally built toolbox image) and on every CI push, where it uses a GitHub-hosted runner rather than the apply runner: a pushed branch should never execute code on the machine that holds the secrets. It is fast, safe, and deliberately the only thing developers have access to locally.
+**Lint** (invoked via `./run/lint`) is read-only: it parses YAML, validates Terraform syntax, runs the Ansible playbook syntax checker, and checks formatting. It needs neither secrets nor state, only the source tree. It runs on a developer machine (against a locally built toolbox image) and on every CI push, where it uses a GitHub-hosted runner rather than the apply runner: a pushed branch should never execute code on the machine that holds the secrets. It is fast, safe, and deliberately the only repository check that needs no access to the homelab.
 
 **Apply** (invoked via `./run/execute_runner`) is mutating: it reaches out to Proxmox, opens SSH connections to containers, writes Terraform state, talks to upstream APIs. It needs secrets and state, so it runs only on the runner.
 
@@ -53,4 +53,4 @@ One workflow can dispatch every guest and DNS together, but nothing orders them 
 
 ## Why one runner is enough
 
-A single runner is sufficient because applies are not frequent and because the homelab is a single host. Running the runner on the same host it manages is operationally convenient but creates a chicken-and-egg problem when the host or runner itself needs work: the same runner cannot apply changes that take it offline. The codeowner accepts this limitation, addressed by a small number of operations that have to be run by hand on the host (the runner runbook covers them) and by the option to spin up an additional apply runner in the `600–699` VMID range when needed.
+A single runner is sufficient because applies are not frequent and because the homelab is a single host. Running the runner on the same host it manages is operationally convenient but creates a chicken-and-egg problem when the host or runner itself needs work: the same runner cannot apply changes that take it offline. The codeowner accepts this limitation. A broken or missing runner is rebuilt with the bootstrap described above, and a second apply runner can be added the same way; [create-runner](../runbooks/create-runner.md) has the steps.
