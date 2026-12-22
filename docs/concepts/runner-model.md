@@ -8,6 +8,13 @@ Every operation that mutates the homelab — Terraform applies against Proxmox, 
 
 The reasons are covered in [secrets-and-state](secrets-and-state.md): credentials and Terraform state live only on the host, mounted only into the runner. Anywhere else, applies simply cannot work because the inputs are not there.
 
+| Machine | Runs | Secrets and state |
+|---|---|---|
+| Developer machine | Lint, inspection, the runner bootstrap | Not stored |
+| GitHub-hosted runner | Lint on every pushed branch | None |
+| Apply runner | Every other change to the homelab | Mounted from the host |
+| CI runner | Other repositories' workflows | None |
+
 ## Where apply runners come from
 
 There is one exception to that rule, and it is the runner itself. An apply runner cannot be provisioned by the process it hosts. The first one has nothing to provision it. After that, a job reshaping the container it runs in can destroy or restart the machine underneath itself, and the provisioning tooling would happily plan exactly that. So the ordinary provisioning and configuration operations refuse apply runners outright. Instead, apply runners are created and re-configured by a small bootstrap run from a developer machine, which drives the hypervisor directly and configures the new container from the inside.

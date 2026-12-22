@@ -12,6 +12,20 @@ Terraform state lives in a second directory on the same host, with one state fil
 
 Both directories are mounted into the runner, and from there into the toolbox container. Scripts source the secrets directory and operate against the state directory as if they were local. The paths differ between the host and the runner, which is easy to trip over; the [runner toolbox reference](../reference/runner-toolbox.md#what-the-runtime-expects) has both.
 
+```mermaid
+flowchart LR
+    subgraph H["Proxmox host"]
+        S["Secrets store"]
+        T["Terraform state"]
+        subgraph R["Apply runner"]
+            X["Toolbox<br/>sources secrets<br/>into its environment"]
+        end
+    end
+    S -- "mounted" --> X
+    X <-- "mounted, read and written" --> T
+    X -- "only the values<br/>its roles need" --> G["Guest config"]
+```
+
 ## Why they do not leave the host
 
 The codeowner made a deliberate decision: credentials and state never get copied to a developer machine. The reasoning is twofold.

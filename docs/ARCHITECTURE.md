@@ -18,6 +18,24 @@ The system is small enough to fit in one head, and the documentation is delibera
 
 Each service is described by a single YAML file in `config/lxc/` (or `config/vm/`), keyed by its VMID. That file feeds two control planes: Terraform creates and shapes the guest on Proxmox, and Ansible configures it once it exists. Cross-cutting concerns — internal DNS, the LAN-side reverse proxy, public exposure, monitoring — are declared separately and updated in lockstep when a service is added or removed. Everything is executed inside a purpose-built container image (the *runner toolbox*, built from `runner-toolbox/`) on a self-hosted GitHub Actions runner; that runner is the only place secrets and state exist.
 
+```mermaid
+flowchart LR
+    Y["One YAML per guest"]
+    C["Cross-cutting files<br/>DNS, service catalogue,<br/>monitoring"]
+    subgraph R["Apply runner: toolbox, secrets, state"]
+        T["Terraform"]
+        A["Ansible"]
+    end
+    Y --> T
+    Y --> A
+    C --> T
+    C --> A
+    T -- "creates and shapes" --> G["Guest"]
+    A -- "configures" --> G
+    T -- "records" --> D["Internal DNS"]
+    A -- "backends, scrapes" --> P["Proxy, dashboard,<br/>monitoring"]
+```
+
 ## Boundaries
 
 Some boundaries are load-bearing. They explain why parts of the system look the way they do.
