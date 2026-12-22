@@ -22,7 +22,7 @@ The wildcard certificate for the LAN-side zone is renewed by an ACME client runn
 
 ## What is and is not in IaC
 
-Everything about the internal discovery zone and the LAN-side proxy zone — record sets, proxy configuration, certificate renewal — is in this repository and applied through the runner.
+Both internal zones, the proxy's configuration and the certificate renewal are in this repository and applied through the runner. The LAN-side proxy zone is generated from the [service catalogue](../reference/service-catalogue.md), which also produces the proxy's routes and the index dashboard, so a name cannot be declared for one and forgotten in another. Records in the internal discovery zone are declared one by one.
 
 The public zone's *DNS records* are managed at the registrar and proxied via Cloudflare. Cloudflare's *route table* — which hostname maps to which tunnel-internal target — is configured by hand in the Cloudflare dashboard. Today only one public route exists, so the codeowner has not found this painful, but it is acknowledged technical debt and a candidate for future IaC. If the set of public routes grows, that work becomes more pressing.
 

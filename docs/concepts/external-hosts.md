@@ -36,7 +36,7 @@ External hosts participate in most cross-cutting concerns the same way LXCs do.
 
 **Internal DNS.** An external host is given a record on the internal discovery zone, the same way an LXC is. Other containers reach it by the same kind of name they would use for any other host. The DNS control plane does not care whether the address it is publishing belongs to an LXC or to a Raspberry Pi.
 
-**Reverse proxy.** If an external host exposes a UI intended for browser access, the same proxy entry pattern applies: a backend address in the proxy configuration and a record in the LAN-side proxy zone pointing at the proxy. The proxy treats the external host as just another upstream.
+**Reverse proxy.** If an external host exposes a UI intended for browser access, it gets an entry in the service catalogue like any other service, and the proxy route and its name follow from that. The proxy treats the external host as just another upstream.
 
 **Monitoring.** The metrics collector scrapes external hosts the same way it scrapes LXCs, given a target address.
 
