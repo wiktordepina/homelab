@@ -52,13 +52,31 @@ config:
           ata-Samsung_SSD_870_EVO_250GB_S6PENM0TC05386X  ONLINE       0     0     0
 ```
 
-Note the failing disk's identifier (the part starting `ata-...`). That string — not `/dev/sdX` — is what every subsequent command uses.
+Note the failing disk's identifier (the part starting `ata-...`). That string — not `/dev/sdX` — is what the commands below use. Its last part is the disk's serial number.
+
+Note its numeric pool-side ID (GUID) as well. The disk may lose its name in the pool once it is out, but the GUID stays valid:
+
+```bash
+zpool status -g zpool    # same rows in the same order, with GUIDs instead of names
+```
 
 ## 2. Physically replace the disk
 
-1. Power down or hot-swap (depending on cage) and remove the failing disk.
-2. Insert the replacement.
-3. Confirm the kernel sees it and has assigned a stable identifier:
+The pool has no redundancy left at this point, and the data disks are the same model. Pulling the wrong one takes the pool down.
+
+1. Take the failing disk out of the pool, then check that every other disk is still `ONLINE`:
+
+```bash
+zpool offline zpool <failing-disk-id>
+zpool status zpool
+```
+
+If ZFS answers `no valid replicas`, stop: the disk you named is one the pool still needs.
+
+2. Power down the host. Hot-swap only if you are sure the cage supports it.
+3. Find the drive whose label carries the failing disk's serial, and remove it. Read the serial on the label before unplugging anything; the position in the case does not tell you which disk it is.
+4. Insert the replacement and start the host.
+5. Confirm the kernel sees it and has assigned a stable identifier:
 
 ```bash
 ls -l /dev/disk/by-id/ | grep -i <new-disk-serial>
@@ -70,13 +88,13 @@ Example output for a replacement drive:
 lrwxrwxrwx 1 root root  9 May 26 13:02 ata-ST8000DM004-2U9188_ZR165ZXT -> ../../sdd
 ```
 
-4. Verify the new drive's SMART health *before* committing it to the pool. A disk that arrived sick should go back to the supplier rather than into the array:
+6. Verify the new drive's SMART health *before* committing it to the pool. A disk that arrived sick should go back to the supplier rather than into the array:
 
 ```bash
-smartctl -a /dev/disk/by-id/ata-ST8000DM004-2U9188_ZR165ZXT
+smartctl -a /dev/disk/by-id/<new-disk-id>
 ```
 
-After insertion but before the replace command, the pool status shows the original disk as `UNAVAIL` with its old by-id path in a comment, and a numeric pool-side ID in place of the identifier:
+After insertion but before the replace command, the pool status shows the original disk as `UNAVAIL` (or `OFFLINE`) with its old by-id path in a comment, and a numeric pool-side ID in place of the identifier:
 
 ```
         NAME                                             STATE     READ WRITE CKSUM
@@ -89,10 +107,10 @@ After insertion but before the replace command, the pool status shows the origin
 
 ## 3. Replace in ZFS
 
-Use the pool's replace operation, naming the failed disk by its numeric pool-side ID (since the by-id path is no longer recognised) and the new disk by its stable identifier:
+Use the pool's replace operation, naming the failed disk by the GUID you noted in step 1 (since the by-id path is no longer recognised) and the new disk by its stable identifier:
 
 ```bash
-zpool replace zpool 15001682754067572671 /dev/disk/by-id/ata-ST8000DM004-2U9188_ZR165ZXT
+zpool replace zpool <old-guid> /dev/disk/by-id/<new-disk-id>
 ```
 
 The pool begins resilvering immediately. It stays online and serving reads and writes throughout, with reduced performance because the disks are also reading and writing for the resilver itself.
