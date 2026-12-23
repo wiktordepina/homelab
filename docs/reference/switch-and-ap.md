@@ -1,6 +1,6 @@
 # Switch and access point
 
-The managed switch and the wireless access point sit on the management LAN and together implement the VLAN topology that the upstream router (OPNsense) terminates. The switch's VLAN membership was last checked against the device on 23 December 2026. Neither device is configured by this repository; both are managed through their own web UIs. This document records the working state so that recovery from a factory reset, a firmware update gone wrong, or a hardware replacement does not depend on memory.
+The managed switch and the wireless access point sit on the management LAN and together implement the VLAN topology that the upstream router (OPNsense) terminates. The switch's VLAN membership and PVIDs were last checked against the device on 23 December 2026. Neither device is configured by this repository; both are managed through their own web UIs. This document records the working state so that recovery from a factory reset, a firmware update gone wrong, or a hardware replacement does not depend on memory.
 
 They are outside IaC because two rarely changed devices do not justify the tooling.
 
@@ -40,18 +40,20 @@ flowchart LR
 
 ## Port mapping
 
-| Port | PoE | Connected device | Role |
-|------|-----|------------------|------|
-| 1    | yes | Access point     | Trunk: VLANs 10 and 50 tagged, VLAN 1 native (untagged). PoE-powered. |
-| 2    | yes | Philips Hue hub  | Access on VLAN 50 (IOT). |
-| 3    | yes | unused           | Default config (VLAN 1 untagged). |
-| 4    | yes | PlayStation 5    | Access on VLAN 50 (IOT). |
-| 5    | no  | unused           | Configured as access on VLAN 10 (CORE) but no device attached. |
-| 6    | no  | Proxmox `enp99s0`| Trunk: VLANs 1, 10, 50 all tagged. The vantage point for L2 monitoring containers; see below. |
-| 7    | no  | Proxmox `eno1`   | Access on VLAN 1 (management). The Proxmox host's management interface. |
-| 8    | no  | OPNsense `igc0`  | Trunk: VLANs 10 and 50 tagged, VLAN 1 native (untagged). |
+| Port | PoE | PVID | Connected device | Role |
+|------|-----|------|------------------|------|
+| 1    | yes | 1    | Access point     | Trunk: VLANs 10 and 50 tagged, VLAN 1 native (untagged). PoE-powered. |
+| 2    | yes | 50   | Philips Hue hub  | Access on VLAN 50 (IOT). |
+| 3    | yes | 1    | unused           | Default config (VLAN 1 untagged). |
+| 4    | yes | 50   | PlayStation 5    | Access on VLAN 50 (IOT). |
+| 5    | no  | 10   | unused           | Configured as access on VLAN 10 (CORE) but no device attached. |
+| 6    | no  | 1    | Proxmox `enp99s0`| Trunk: VLANs 1, 10, 50 all tagged. The vantage point for L2 monitoring containers; see below. |
+| 7    | no  | 1    | Proxmox `eno1`   | Access on VLAN 1 (management). The Proxmox host's management interface. |
+| 8    | no  | 1    | OPNsense `igc0`  | Trunk: VLANs 10 and 50 tagged, VLAN 1 native (untagged). |
 
 The two PoE-powered access ports for IoT devices (Hue hub on P2, PlayStation on P4) are conventional access ports: untagged member of VLAN 50, with VLAN 1 explicitly removed so the device cannot accidentally join the management VLAN.
+
+The PVID is a separate setting from VLAN membership, on the switch's Port Config tab. It decides which VLAN untagged incoming traffic joins, so an access port needs both: untagged membership of its VLAN, and a PVID to match. Every port has ingress checking on and accepts all frame types, port 6 included; untagged frames arriving there join VLAN 1.
 
 ## Trunk shapes
 
@@ -79,6 +81,7 @@ Restoring either device from a factory reset is currently a UI exercise. The min
 - The VLAN tag numbers (10, 50) and their names.
 - The trunk-port assignments (P1, P6, P8) and their respective shapes.
 - The access-port assignments (P2, P4) and their VLAN.
+- The PVID of every port.
 - The SSID-to-VLAN mapping on the AP.
 - Both devices' management addresses, so they are reachable to be reconfigured.
 
