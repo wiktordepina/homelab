@@ -15,6 +15,8 @@ Each service has its own page:
 | [moebius](post-deploy/moebius.md) (parked) | 220 | Dataset, repository grant, release pin, secrets | Checks, plugin settings |
 | [NetAlertX](post-deploy/netalertx.md) | 213 | - | Scan settings, DHCP reservations, notifications |
 
+Not covered yet: the media apps on 205 and 207's LiteLLM also need setup through their own UIs, and have no page here.
+
 ## What belongs here
 
 A manual step belongs in this document when at least one of the following is true:

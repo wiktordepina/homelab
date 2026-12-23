@@ -1,6 +1,6 @@
 # Switch and access point
 
-The managed switch and the wireless access point sit on the management LAN and together implement the VLAN topology that the upstream router (OPNsense) terminates. Neither device is configured by this repository; both are managed through their own web UIs. This document records the working state so that recovery from a factory reset, a firmware update gone wrong, or a hardware replacement does not depend on memory.
+The managed switch and the wireless access point sit on the management LAN and together implement the VLAN topology that the upstream router (OPNsense) terminates. The switch's VLAN membership was last checked against the device on 23 December 2026. Neither device is configured by this repository; both are managed through their own web UIs. This document records the working state so that recovery from a factory reset, a firmware update gone wrong, or a hardware replacement does not depend on memory.
 
 They are outside IaC because two rarely changed devices do not justify the tooling.
 
@@ -17,9 +17,9 @@ Three VLAN tags are in use across this fabric. The upstream router defines them;
 
 | Tag | Switch VLAN name | OPNsense interface | Subnet              | Purpose |
 |-----|-------------------|--------------------|---------------------|---------|
-| 1   | (default)         | `lan` / `igc0`     | `192.168.200.0/16`  | Management — switch, AP, Proxmox host |
-| 10  | `Core`            | `opt4` / `vlan0.10`| `10.10.0.0/16`      | CORE — phones, laptops, consoles, the main SSID |
-| 50  | `IoT`             | `opt5` / `vlan0.50`| `10.50.0.0/16`      | IOT — TVs, smart bulbs, sensors, the IoT SSID |
+| 1   | `System-VLAN`     | `lan` / `igc0`     | `192.168.200.0/16`  | Management — switch, AP, Proxmox host |
+| 10  | `Core`            | `opt4` / `vlan0.10`| `10.10.0.0/16`      | CORE — phones, laptops, the main SSID |
+| 50  | `IoT`             | `opt5` / `vlan0.50`| `10.50.0.0/16`      | IOT — TVs, consoles, smart bulbs, sensors, the IoT SSID |
 
 The DMZ subnet (`10.20.0.0/16`, where the LXC fleet lives) and the DIRECT subnet (`10.100.0.0/16`, the wired desktop) do not traverse this switch. DMZ is a direct cable from the Proxmox host's `enp100s0` to OPNsense `igc1`; DIRECT is a direct cable from a workstation to OPNsense `igc2`.
 
