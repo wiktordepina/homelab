@@ -33,13 +33,13 @@ A runner's *pairing with its forge* is where the two kinds diverge:
 
 ---
 
-# Forgejo Actions CI runner
+## Forgejo Actions CI runner
 
 Enabling Actions on the Forgejo instance is a converge of `216` and needs nothing manual. Pairing a runner with it needs the five steps below, of which only the first two are done by hand and only once per runner.
 
 **There is more than one CI runner, and the procedure below is per runner.** `501` was the first; `502` exists so that a sick runner is not a CI outage, since a repository that gates its releases on a green run cannot cut one while the only lane is down. Every step below is written with `<vmid>` where the runner's own VMID goes — substitute it rather than copying `501`'s values, and read [step 1](#1-mint-this-runners-shared-secret-and-register) carefully, because the one way to get this wrong produces a fleet that looks fine and is not.
 
-## 1. Mint this runner's shared secret and register
+### 1. Mint this runner's shared secret and register
 
 A runner authenticates with a 40-character hexadecimal secret and a UUID. Forgejo derives the UUID from the secret's first 16 bytes, so registering is idempotent: the same secret always yields the same runner, and the `forgejo` role re-asserts it on every converge.
 
@@ -50,12 +50,11 @@ Generate the secret on the Forgejo container and register with it, capturing the
 ```bash
 ./run/host-ssh 216
 
-su - git -c '/usr/local/bin/forgejo forgejo-cli actions generate-secret'
-# <40 hex characters>
-
-printf '%s' '<secret>' > /etc/forgejo/runner-secret-forge-runner-<vmid>
-chown git:git /etc/forgejo/runner-secret-forge-runner-<vmid>
-chmod 0600 /etc/forgejo/runner-secret-forge-runner-<vmid>
+f=/etc/forgejo/runner-secret-forge-runner-<vmid>
+install -o git -g git -m 0600 /dev/null "$f"
+su - git -c '/usr/local/bin/forgejo forgejo-cli actions generate-secret' | tr -d '\n' > "$f"
+wc -c "$f"
+# 40 /etc/forgejo/runner-secret-forge-runner-<vmid>
 
 su - git -c '/usr/local/bin/forgejo --config /etc/forgejo/app.ini \
   forgejo-cli actions register \
@@ -67,13 +66,15 @@ su - git -c '/usr/local/bin/forgejo --config /etc/forgejo/app.ini \
 
 Runners are named after their VMID because that is the only identifier that leads from a runner sitting offline in the admin list back to the container to go and look at. The secret file is named to match; both are re-asserted by the `forgejo` role on the next converge of `216`, so this hand-registration is only needed to get the UUID out of Forgejo before the container exists.
 
+The secret goes straight into a restricted file, so it is never on a command line. Read it back once, for step 2, with `cat "$f"`.
+
 The UUID is printed without a trailing newline, so it runs into the next shell prompt — copy it carefully.
 
 Two flags are load-bearing. `--config` must come **before** `forgejo-cli`; it is a flag on the root command, and placing it after the subcommand is an unknown-flag error. `--keep-labels` prevents the command from resetting the runner's stored labels to a single empty string — the runner declares its own labels in its configuration, and this command should not touch them.
 
 Omitting `--scope` registers a **global** runner: one visible to every repository on the instance. That is the intent here.
 
-## 2. Record both halves in the secret store
+### 2. Record both halves in the secret store
 
 `/pve/secrets/` inside a runner is `/zpool/secrets/` on the PVE host. Edit it there:
 
@@ -93,7 +94,7 @@ The variables are named after the VMID — `FORGEJO_RUNNER_501_SECRET`, `FORGEJO
 
 Both are read at apply time: the `forgejo` role uses the secret to re-assert the registration on `216`, and the `forgejo_runner` role templates both into the runner's own configuration. If either is missing, the `forgejo_runner` role fails on its first tasks rather than producing a runner that starts cleanly and never comes online.
 
-## 3. Declare the container and the pairing
+### 3. Declare the container and the pairing
 
 Two files, and both are needed — a runner container with no entry on `216` is never registered, and an entry on `216` with no container is a permanently offline runner in the admin list.
 
@@ -124,7 +125,7 @@ Leave the labels alone. Every runner declares the role defaults, so any job can 
 
 Add the `_lxc.yml` dropdown and `homelab_iac.yml` matrix entries as for any container. Lint enforces that the dropdown stays 1:1 with `config/lxc/*.yaml`, so a missing entry fails CI; the matrix is not checked, and a runner missing from it is simply never converged by a full apply.
 
-## 4. Provision the container
+### 4. Provision the container
 
 Normally through the **HomeLab IAC** workflow dispatch, or the per-container **LXC** workflow with the new runner selected. From a shell on an apply runner it is:
 
@@ -141,7 +142,7 @@ Converge `216` too, so the `[actions]` configuration and the registration land:
 
 The `forgejo_runner` config template notifies a service restart, so converging a runner kills any job in flight on it. Converge one runner at a time and CI keeps a lane throughout; converge them in parallel and it does not.
 
-## 5. Confirm it is online
+### 5. Confirm it is online
 
 The runners appear under **Site Administration → Actions → Runners** at `https://forge.homelab.matagoth.com/-/admin/actions/runners`, each named for its VMID, with a green **Idle** status and the labels it declared.
 
@@ -174,7 +175,7 @@ The two failures worth recognising: a `401` on every poll means the UUID and sec
 ./run/host-ssh <vmid> 'systemctl is-active egress-firewall; nft list chain inet egress output | grep 3000'
 ```
 
-## Proving the path end to end
+### Proving the path end to end
 
 In any repository on the forge, commit `.forgejo/workflows/ci.yml`:
 
@@ -199,7 +200,7 @@ for vmid in 501 502; do
 done
 ```
 
-## Proving a runner can be lost
+### Proving a runner can be lost
 
 The point of a second runner is that CI survives losing one, and that is worth testing rather than assuming — the failure mode it guards against (a label only one runner declares, a container that never came back) is invisible until the day it matters.
 
@@ -236,25 +237,24 @@ Every job showing the surviving runner's name is the proof; a green run on its o
 
 The daemon is enabled, so a reboot would also bring it back — but a runner left stopped is a lane silently missing until something else fails, so put it back deliberately.
 
-## Upgrading the runner software
+### Upgrading the runner software
 
 Bump `forgejo_runner_version` in `ansible/roles/forgejo_runner/defaults/main.yaml` and re-run `ansible_lxc <vmid>` for each runner. The handler restarts the daemon; any job in flight on that runner is lost and has to be re-run. Converge them one at a time so a lane stays up, and check the first is back online before starting the second — a version that fails to start takes out one runner rather than all of them.
 
-## Removing a runner
+### Removing a CI runner
 
-Delete it from the Forgejo admin runner list, then destroy the container:
+1. Remove the entry from `forgejo_runners` in `config/lxc/216.yaml` and the VMID from the `homelab_iac.yml` matrix. Merge, and converge `216`.
+2. Delete the runner from the Forgejo admin list, and its secret file: `./run/host-ssh 216 'rm /etc/forgejo/runner-secret-forge-runner-<vmid>'`.
+3. Destroy the container: `gh workflow run _lxc.yml --ref main -f vmid="<vmid> - <hostname>" -f tf_action=destroy`.
+4. Remove `config/lxc/<vmid>.yaml` and its `_lxc.yml` dropdown entry together, and clear both `FORGEJO_RUNNER_<vmid>_*` lines from `/zpool/secrets/forgejo.sh`.
 
-```bash
-./run/execute_runner terraform_lxc <vmid> destroy
-```
-
-Remove `config/lxc/<vmid>.yaml`, its `_lxc.yml` dropdown entry and its `homelab_iac.yml` matrix entry — lint enforces that the dropdown and the config files stay in 1:1 sync, so a half-removal fails CI. Remove its entry from `forgejo_runners` in `config/lxc/216.yaml` so the `forgejo` role stops re-registering a runner that no longer exists, and clear that runner's `FORGEJO_RUNNER_<vmid>_SECRET` and `FORGEJO_RUNNER_<vmid>_UUID` from `/zpool/secrets/forgejo.sh`.
+The order matters. While the entry is still in `216.yaml`, any converge of 216 registers the runner again. The YAML and its dropdown entry stay until the destroy has run, because the dispatch needs them; lint fails if only one of the two is removed.
 
 Removing the last CI runner leaves the forge with no way to run a job, which for a repository that gates releases on a green run means no releases. Confirm that is intended.
 
 ---
 
-# GitHub Actions apply runner
+## GitHub Actions apply runner
 
 An apply runner cannot be created the way everything else is, because creating things is its job. The first one has nothing to create it, and a runner creating or converging its own container from a job would be operating on the machine the job runs on. `terraform_lxc` and `ansible_lxc` therefore refuse the `600–699` range, and apply runners are built by `bootstrap/apply-runner` from a laptop instead.
 
@@ -262,7 +262,7 @@ The bootstrap is deliberately small. It creates the container on PVE from `confi
 
 It all goes through PVE (`pct create`, `pct push`, `pct exec`), so the laptop only needs to reach PVE, which `./run/pve-ssh` already does. The new container does not have to trust the laptop, and homelab DNS does not have to be up.
 
-## Before you start
+### Before you start
 
 - **The shared SSH key is in the secrets store.** Every guest trusts one apply-runner key, `config/worker_id_rsa.pub`. Its private half must be at `/zpool/secrets/runner_id_rsa` on PVE, with the `.pub` alongside, both `0644`. The `runner` role refuses to continue without them.
 
@@ -283,7 +283,7 @@ It all goes through PVE (`pct create`, `pct push`, `pct exec`), so the laptop on
   ./run/pve-ssh 'pveam update'
   ```
 
-## 1. Declare the container
+### 1. Declare the container
 
 `config/lxc/<vmid>.yaml`, in the `600–699` range, addressed `10.20.6.<vmid - 599>`. The schema is the ordinary one, with three differences: the template must be pinned, because the bootstrap does not guess one; the `/pve` mounts go under `pve_extra`, which the bootstrap writes into the container's Proxmox config before its first start, just as `ansible_lxc` does for other containers; and only the `terraform:` fields the bootstrap knows how to apply are allowed (`vmid`, `hostname`, `ip_address`, `nameserver`, `gateway`, `cpu_core_count`, `memory`, `swap`, `start_on_boot`, `rootfs_size`, `storage`, `network_bridge`, `ostemplate`, `hwaddr`). Anything else stops it with an error rather than being silently ignored. Apply runners are always unprivileged with nesting and keyctl.
 
@@ -318,7 +318,7 @@ The runner is named `github-runner-<vmid>`, the only name that leads from a runn
 
 Merge the YAML before creating the runner, so the container that exists is the one `main` describes.
 
-## 2. Create it
+### 2. Create it
 
 Generate a registration token under **Settings → Actions → Runners → New self-hosted runner** on the repository. It is the value after `--token` in the *Configure* snippet, and it expires after an hour, so generate it right before this step. Then:
 
@@ -345,7 +345,7 @@ The new runner is not yet trusted by the laptop. To reach it with `./run/host-ss
 ./run/host-key-push <vmid>
 ```
 
-## 3. Confirm it works
+### 3. Confirm it works
 
 In GitHub's runner list, the new runner is **Idle** with the labels `self-hosted, Linux, X64`. On the container:
 
@@ -365,7 +365,7 @@ bootstrap/apply-runner converge <vmid>
 
 Any other failure is cheapest to redo from scratch: `./run/pve-ssh 'pct stop <vmid>; pct destroy <vmid> --purge'` and run `create` again. An apply runner keeps nothing of its own; its state and secrets are the PVE bind mounts.
 
-## Converging a runner
+### Converging a runner
 
 An apply runner is converged by the bootstrap too, for the same reason it is created by it: a job converging its own runner can restart Docker or the runner service underneath itself. After changing an apply runner's YAML or any of its roles, merge, then:
 
@@ -377,11 +377,11 @@ This pushes `HEAD` and re-runs the roles. A registered runner needs no token. Ru
 
 Resizing is not a converge. `cpu_core_count`, `memory` and the rest of `terraform:` only take effect at creation, so change the YAML and either rebuild the runner or apply the same change with `pct set` so the two agree.
 
-## Updating the runner software
+### Updating the runner software
 
 The runner updates itself. GitHub stops dispatching to a runner that falls too far behind, so the `runner` role installs `runner_version` on a fresh container and leaves an installed runner's binaries alone. Bump `runner_version` and `runner_checksum` in the role's defaults only to change what a new runner starts from. The checksum is in the release notes, next to `actions-runner-linux-x64-<version>.tar.gz`.
 
-## Removing a runner
+### Removing an apply runner
 
 1. From GitHub's runner list, remove the runner. It stops accepting new jobs.
 2. Wait for any in-flight job to finish.
@@ -395,7 +395,7 @@ The runner updates itself. GitHub stops dispatching to a runner that falls too f
 
 Removing the container before de-registering leaves an orphan entry in GitHub's runner list, which has to be removed by hand. Removing the last apply runner leaves the homelab with nothing that can apply changes except this bootstrap. Confirm that is intended.
 
-## Verifying an apply runner is healthy
+### Verifying an apply runner is healthy
 
 An apply runner is healthy when:
 
