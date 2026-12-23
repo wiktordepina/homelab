@@ -28,8 +28,8 @@ Run the database query from the [Forgejo runbook](forgejo.md) again to confirm: 
 
 ariel calls the model `ariel-quarantine`, and its key may call nothing else. LiteLLM keeps both in its database, so they are set up in its UI (`https://litellm.homelab.matagoth.com`):
 
-- **Models → Add Model:** provider OpenRouter; under the LiteLLM model name, the custom option, `openrouter/anthropic/claude-haiku-5.5`; public model name `ariel-quarantine`; the existing OpenRouter credential. The key editor only offers models listed in `/v1/models`, and a model reached only through the `openrouter/*` wildcard is not listed, hence the explicit entry.
-- **Virtual Keys → Create Key:** models `ariel-quarantine` only, a max budget of `15` with a monthly reset, and LLM API routes only. Copy the key once; it is not shown again.
+- **Models -> Add Model:** provider OpenRouter; under the LiteLLM model name, the custom option, `openrouter/anthropic/claude-haiku-5.5`; public model name `ariel-quarantine`; the existing OpenRouter credential. The key editor only offers models listed in `/v1/models`, and a model reached only through the `openrouter/*` wildcard is not listed, hence the explicit entry.
+- **Virtual Keys -> Create Key:** models `ariel-quarantine` only, a max budget of `15` with a monthly reset, and LLM API routes only. Copy the key once; it is not shown again.
 
 Check the restriction with the key at hand (`read -s` keeps it out of the shell history and the screen):
 
@@ -51,7 +51,7 @@ SearXNG asks the Brave Search API, Yahoo and DuckDuckGo. Brave is the one that n
 
 - **Plan:** at `https://api-dashboard.search.brave.com`, subscribe to the Search plan. It comes with a monthly credit (about 1,000 queries at the time of writing) and charges per query beyond it.
 - **Limit:** set the account's monthly usage limit to the credit, and check on the dashboard that reaching it stops requests rather than only warning. If it only warns, ariel's daily search budget is the only cap. Once Brave stops answering, Yahoo and DuckDuckGo still do.
-- **Key:** API Keys → Add API key, named `ariel`. Copy it for step 4.
+- **Key:** API Keys -> Add API key, named `ariel`. Copy it for step 4.
 
 ## 4. Write the secrets
 

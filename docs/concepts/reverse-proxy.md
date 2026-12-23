@@ -6,7 +6,7 @@ The reverse proxy is the LAN-side front door for services with a browser UI. It 
 
 The proxy answers a single question: how do you reach a homelab service from a browser, on the LAN, without certificate warnings and without typing IP addresses or port numbers?
 
-Every backend service it fronts already speaks HTTP (or HTTPS) on its container's address. The proxy adds three things on top: a friendly hostname under `homelab.matagoth.com`, valid TLS, and a single point of TLS-cert renewal. Everything else — authentication, routing logic, rate limiting — is the backend's responsibility. The codeowner deliberately keeps the proxy thin.
+Every backend service it fronts already speaks HTTP (or HTTPS) on its container's address. The proxy adds three things on top: a friendly hostname under `homelab.matagoth.com`, valid TLS, and a single point of TLS-cert renewal. Everything else (authentication, routing logic, rate limiting) is the backend's responsibility. The codeowner deliberately keeps the proxy thin.
 
 The proxy is **not** an internet front door. It is not exposed beyond the LAN. Public exposure goes through an entirely different path; see [domains-and-tls](domains-and-tls.md).
 
@@ -31,11 +31,11 @@ Start from the symptom. The two sections below explain the first three rows.
 
 ## The WebSocket-class footgun
 
-A recurring problem with naive reverse-proxy configuration is that **services with live state do not work**. You deploy the service, the page loads, and then nothing updates — clicks have no effect, dashboards stay frozen, new events never appear. The cause is almost always the same: the proxy is stripping the headers and protocol upgrade that real-time browsers need.
+A recurring problem with naive reverse-proxy configuration is that **services with live state do not work**. You deploy the service, the page loads, and then nothing updates: clicks have no effect, dashboards stay frozen, new events never appear. The cause is almost always the same: the proxy is stripping the headers and protocol upgrade that real-time browsers need.
 
 Several services in the homelab depend on WebSockets or long-lived streaming connections for their normal operation. Their UIs *appear* to work over a basic HTTP/1.0 proxy and only break for the live-update path. The breakage is silent: there is no error, just a UI that does not move.
 
-The proxy's configuration is therefore expected to support, by default, every backend that needs WebSockets — not as a per-service opt-in. The codeowner's pattern is "configure the proxy correctly once, treat it as table-stakes, never tune it per-service unless there is a strong reason". Specifically the proxy advertises HTTP/1.1 to backends, forwards the upgrade and connection headers, and passes the original scheme so backends can build correct URLs.
+The proxy's configuration is therefore expected to support, by default, every backend that needs WebSockets, not as a per-service opt-in. The codeowner's pattern is "configure the proxy correctly once, treat it as table-stakes, never tune it per-service unless there is a strong reason". Specifically the proxy advertises HTTP/1.1 to backends, forwards the upgrade and connection headers, and passes the original scheme so backends can build correct URLs.
 
 Two limits remain at their defaults and can look like the same fault. Large uploads are refused with a 413, and a connection that stays silent for a minute is closed. Both are proxy settings, so raise them there.
 
@@ -43,11 +43,11 @@ This is a *concept* to hold rather than a config to copy: when a new service app
 
 ## Trusted proxies on the backend
 
-Some backends — notably ones that build absolute URLs or enforce origin checks — need to know that they are sitting behind a proxy. They expose this as a "trusted proxies" or "forwarded headers" setting. The setting names the proxy's address and tells the backend to honour the forwarded-host and forwarded-proto headers it sends.
+Some backends (notably ones that build absolute URLs or enforce origin checks) need to know that they are sitting behind a proxy. They expose this as a "trusted proxies" or "forwarded headers" setting. The setting names the proxy's address and tells the backend to honour the forwarded-host and forwarded-proto headers it sends.
 
 If this is missing, the backend either rejects requests outright (origin mismatch) or generates URLs with the wrong scheme or hostname (often `http://` or the container's IP) and breaks redirects, asset URLs, and OAuth callbacks. The fix is on the backend, not on the proxy.
 
-When wiring up a new browser-facing service, the question to ask is "does this service know it is behind a reverse proxy?" — and to answer it before declaring the service done.
+When wiring up a new browser-facing service, the question to ask is "does this service know it is behind a reverse proxy?" and to answer it before declaring the service done.
 
 ## What the proxy does not do
 

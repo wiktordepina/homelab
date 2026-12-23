@@ -2,13 +2,13 @@
 
 Almost every workload in the homelab is a guest on the Proxmox host, an LXC container or a VM, declared and reconciled by the two control planes that own the fleet. A small number of workloads cannot fit that model, because they need hardware the Proxmox host does not have or cannot expose meaningfully: GPIO pins, USB peripherals tied to a particular physical location, sensors and actuators wired into the room they observe.
 
-These workloads run on *external hosts* — physical machines outside the Proxmox host that this repository still configures, just through a thinner control plane than the LXC fleet uses. This document explains why the carve-out exists, what the homelab manages on those hosts and what it does not, and how an external host differs from an LXC in the operator's mental model. At times the only external host is an idle one, kept ready for work of this kind.
+These workloads run on *external hosts*, physical machines outside the Proxmox host that this repository still configures, just through a thinner control plane than the LXC fleet uses. This document explains why the carve-out exists, what the homelab manages on those hosts and what it does not, and how an external host differs from an LXC in the operator's mental model. At times the only external host is an idle one, kept ready for work of this kind.
 
 For the schema describing an individual external host, see [reference/external-host-schema](../reference/external-host-schema.md). For the procedural walkthrough of adding one, see [runbooks/add-external-host](../runbooks/add-external-host.md).
 
 ## Why the carve-out exists
 
-The homelab's first principle is that VMID is identity: every service is a guest on the Proxmox host, and its ID determines its address, its hostname, and its place in the operator's model. That principle assumes the Proxmox host can host the workload. When it cannot — because the workload depends on hardware that is not present in or sensibly attachable to the Proxmox host — the alternative is a separate physical machine.
+The homelab's first principle is that VMID is identity: every service is a guest on the Proxmox host, and its ID determines its address, its hostname, and its place in the operator's model. That principle assumes the Proxmox host can host the workload. When it cannot (because the workload depends on hardware that is not present in or sensibly attachable to the Proxmox host), the alternative is a separate physical machine.
 
 Needing hardware is not enough on its own. A USB device can be plugged into the Proxmox host and passed through to a VM, which keeps the VMID-as-identity model and needs no second machine; see [reference/vm-schema](../reference/vm-schema.md). What is left for an external host is work tied to a place or a board: GPIO pins, sensors wired into a room, things with cables that run to physical objects. For those, a small dedicated machine is simpler and cheaper to reason about.
 
@@ -29,7 +29,7 @@ The same configuration control plane that converges an LXC also converges an ext
 
 What the repository does *not* own for an external host is the steps that bring the machine into existence in the first place. The operating system is installed by hand. The network configuration that gives the host its address is set by hand. The SSH keys that allow the runner to reach the host are placed by hand. These steps happen once, when the machine is unboxed; the repository takes over from the moment the machine is reachable and the runner's key is authorised.
 
-This is a deliberate split. The provisioning control plane that the LXC fleet uses (Terraform against Proxmox) does not generalise to bare metal — there is no API for "create a Raspberry Pi" the way there is one for "create an LXC". Trying to express bare-metal installation in IaC for a fleet of one or two machines is more bureaucracy than benefit. The repository instead documents the manual-bootstrap requirement and assumes it is met before configuration runs.
+This is a deliberate split. The provisioning control plane that the LXC fleet uses (Terraform against Proxmox) does not generalise to bare metal: there is no API for "create a Raspberry Pi" the way there is one for "create an LXC". Trying to express bare-metal installation in IaC for a fleet of one or two machines is more bureaucracy than benefit. The repository instead documents the manual-bootstrap requirement and assumes it is met before configuration runs.
 
 ## Identity without a VMID
 

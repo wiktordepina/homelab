@@ -6,7 +6,7 @@ This document expands on the orientation in [ARCHITECTURE](../ARCHITECTURE.md). 
 
 The system reconciles itself in three layers, applied in sequence by you when running the wrapper by hand, or by a workflow you dispatch after merging.
 
-**The container exists.** A Terraform plan, parameterised by a single per-container YAML in `config/lxc/`, asks the Proxmox provider to create or shape an LXC container. This is provisioning: container ID, hostname, resources, network attachment. It is idempotent — the second apply is a no-op unless the YAML changed.
+**The container exists.** A Terraform plan, parameterised by a single per-container YAML in `config/lxc/`, asks the Proxmox provider to create or shape an LXC container. This is provisioning: container ID, hostname, resources, network attachment. It is idempotent: the second apply is a no-op unless the YAML changed.
 
 **The container is configured.** Once the container exists and is reachable, Ansible runs the roles declared in the same YAML, in the order they are listed. This is configuration: package installation, service files, role-specific variables, anything that has to happen *inside* the container to make it useful. Roles are idempotent and re-runnable. This step also writes any extra hypervisor settings the container declares, mounts and devices included, and restarts it if they changed.
 

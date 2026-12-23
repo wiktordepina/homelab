@@ -4,7 +4,7 @@ The homelab has one execution surface for applies: a self-hosted GitHub Actions 
 
 ## The runner is the only place applies happen
 
-Every operation that mutates the homelab — Terraform applies against Proxmox, Ansible runs against containers, DNS updates — happens on the runner, inside a purpose-built container image (the *toolbox*). Nothing applies from a developer machine. This is the single most important fact about the model and the rest of this document follows from it.
+Every operation that mutates the homelab (Terraform applies against Proxmox, Ansible runs against containers, DNS updates) happens on the runner, inside a purpose-built container image (the *toolbox*). Nothing applies from a developer machine. This is the single most important fact about the model and the rest of this document follows from it.
 
 The reasons are covered in [secrets-and-state](secrets-and-state.md): credentials and Terraform state live only on the host, mounted only into the runner. Anywhere else, applies simply cannot work because the inputs are not there.
 

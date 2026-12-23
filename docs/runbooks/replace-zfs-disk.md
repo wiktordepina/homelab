@@ -1,6 +1,6 @@
 # Replace a disk in the ZFS pool
 
-The Proxmox host's bulk storage is a ZFS pool (`zpool`) with single-disk fault tolerance, currently RAIDZ1 across 7× 8 TB drives plus a dedicated SSD log device. When a disk fails or is failing, the pool stays online but in a degraded state until the disk is physically replaced and the new disk is resilvered into the array.
+The Proxmox host's bulk storage is a ZFS pool (`zpool`) with single-disk fault tolerance, currently RAIDZ1 across 7x 8 TB drives plus a dedicated SSD log device. When a disk fails or is failing, the pool stays online but in a degraded state until the disk is physically replaced and the new disk is resilvered into the array.
 
 This runbook covers the replacement procedure end-to-end with the actual commands. The host needs to be physically accessible for the disk swap; everything else is done from a shell on the host. The pool was set up before this repository existed and is out of scope for IaC; the codeowner manages it directly.
 
@@ -21,7 +21,7 @@ The replacement must be at least 8 TB. The current drives are SMR, which resilve
 
 ## 1. Identify the failing disk
 
-ZFS reports disks by their stable identifier (`/dev/disk/by-id/...`) rather than their kernel-assigned device name. Always work in terms of the stable identifier — kernel device names like `/dev/sdd` can change between reboots, and using them produces incorrect commands that may target a different disk.
+ZFS reports disks by their stable identifier (`/dev/disk/by-id/...`) rather than their kernel-assigned device name. Always work in terms of the stable identifier: kernel device names like `/dev/sdd` can change between reboots, and using them produces incorrect commands that may target a different disk.
 
 ```bash
 zpool status
@@ -52,7 +52,7 @@ config:
           ata-Samsung_SSD_870_EVO_250GB_xxxxxxxxxxxx86X  ONLINE       0     0     0
 ```
 
-Note the failing disk's identifier (the part starting `ata-...`). That string — not `/dev/sdX` — is what the commands below use. Its last part is the disk's serial number, masked to its last three characters in the examples here.
+Note the failing disk's identifier (the part starting `ata-...`). That string (not `/dev/sdX`) is what the commands below use. Its last part is the disk's serial number, masked to its last three characters in the examples here.
 
 Note its numeric pool-side ID (GUID) as well. The disk may lose its name in the pool once it is out, but the GUID stays valid:
 
@@ -166,9 +166,9 @@ Expect the operation to take from hours to days depending on pool size. Rough gu
 
 | Pool size | Estimated resilver |
 |-----------|--------------------|
-| 10 TB     | 12–18 hours        |
-| 20 TB     | 24–36 hours        |
-| 40 TB     | 48–72 hours        |
+| 10 TB     | 12-18 hours        |
+| 20 TB     | 24-36 hours        |
+| 40 TB     | 48-72 hours        |
 
 The pool moves from `DEGRADED` to `ONLINE` once the resilver completes and ZFS confirms the new disk is fully synchronised. Until that happens, the pool tolerates *no* further disk failures.
 

@@ -4,7 +4,7 @@ An external host is a physical machine outside the Proxmox host that this reposi
 
 The same lockstep applies, in reverse, to removing an external host. A short section at the end covers updates and removal.
 
-## Prerequisites — what must be done by hand first
+## Prerequisites: what must be done by hand first
 
 Unlike an LXC, the repository does not bring an external host into existence. The following steps happen on the physical machine before this runbook applies, and are documented in the host's YAML under `manually_provisioned:` so that the requirement is visible at the declaration.
 
@@ -134,7 +134,7 @@ ssh root@pi-01.home.matagoth.com 'cat /etc/systemd/journald.conf.d/size.conf'
 
 ## Subnet note
 
-The codeowner's external hosts may live on a different subnet from the LXC fleet (the LXC fleet sits on `10.20.0.0/16`; a Raspberry Pi on the general-purpose LAN typically sits on `10.10.0.0/16` or similar). Both subnets are routed by the upstream OpenSense device, so reachability across subnets is a router concern, not a homelab concern. If a new external host turns out not to be reachable from the LXC fleet, the first place to check is the routing rules on the upstream device, not anything in this repository.
+The codeowner's external hosts may live on a different subnet from the LXC fleet (the LXC fleet sits on `10.20.0.0/16`; a Raspberry Pi on the general-purpose LAN typically sits on `10.10.0.0/16` or similar). Both subnets are routed by the upstream OPNsense device, so reachability across subnets is a router concern, not a homelab concern. If a new external host turns out not to be reachable from the LXC fleet, the first place to check is the routing rules on the upstream device, not anything in this repository.
 
 ## Verifying the host is done
 
@@ -160,9 +160,9 @@ Updating an external host follows the same control-plane boundaries as updating 
 
 Removal is the lockstep in reverse:
 
-1. **Remove cross-cutting references first** — CI matrix, monitoring scrape, reverse-proxy entries, internal DNS record. Apply each through its respective control plane.
+1. **Remove cross-cutting references first**: CI matrix, monitoring scrape, reverse-proxy entries, internal DNS record. Apply each through its respective control plane.
 2. **Stop applying configuration** to the host. There is nothing to destroy in IaC; the physical machine continues to exist regardless of what this repository does.
 3. **Delete `config/external-hosts/<hostname>.yml`** as the final cleanup.
 4. **Decommission the physical machine** by hand if appropriate.
 
-Because there is no destruction step in IaC, the order is less load-bearing than for LXCs — the repository simply forgets the host once the YAML is gone.
+Because there is no destruction step in IaC, the order is less load-bearing than for LXCs; the repository simply forgets the host once the YAML is gone.

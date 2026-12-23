@@ -1,6 +1,6 @@
 # LXC schema
 
-Each container is fully described by one YAML file at `config/lxc/<vmid>.yaml`, named after its VMID with no exceptions. The file is consumed by both control planes — Terraform reads the provisioning portion, Ansible reads the configuration portion — and is the single source of truth for "what is this container".
+Each container is fully described by one YAML file at `config/lxc/<vmid>.yaml`, named after its VMID with no exceptions. The file is consumed by both control planes (Terraform reads the provisioning portion, Ansible reads the configuration portion) and is the single source of truth for "what is this container".
 
 This document describes the schema. For the rationale behind the model, see [concepts/architecture](../concepts/architecture.md). For the procedural walkthrough of using it, see [runbooks/add-service](../runbooks/add-service.md).
 
@@ -92,7 +92,7 @@ Mount points declared here are visible to Terraform and Proxmox in the standard 
 
 The standard provisioning gives a container one network interface (`eth0`) on the homelab DMZ subnet, with an address that follows the [VMID convention](#vmid-ranges) and the gateway pointing at the upstream router. That is sufficient for almost every container.
 
-A small number of containers — those whose job is to observe traffic on subnets the LXC fleet does not normally see — need additional interfaces on bridges that carry other VLANs. The optional `extra_networks` list expresses this: each entry attaches a further interface (`eth1`, `eth2`, …) to a named Proxmox bridge, with an optional 802.1Q VLAN tag, an optional address, and an optional gateway.
+A small number of containers (those whose job is to observe traffic on subnets the LXC fleet does not normally see) need additional interfaces on bridges that carry other VLANs. The optional `extra_networks` list expresses this: each entry attaches a further interface (`eth1`, `eth2` and so on) to a named Proxmox bridge, with an optional 802.1Q VLAN tag, an optional address, and an optional gateway.
 
 Conventions for extra interfaces:
 
@@ -106,8 +106,8 @@ Reach for `extra_networks` only when the container's job genuinely requires mult
 
 The hypervisor extras section is an escape hatch for things that have to be expressed as raw lines in the Proxmox container configuration. The recurring uses are:
 
-- **Hardware exposure** — granting the container access to specific device classes (GPUs, the `tun` device for VPN containers, USB peripherals) either by passing the device nodes through with Proxmox's device entries, which derive the cgroup permission from the node itself, or by declaring cgroup device permissions and bind mounts of the relevant device files. Prefer device entries for devices with dynamically assigned major numbers, such as the NVIDIA GPU; hard-coded cgroup permissions for those go stale when the numbering changes.
-- **Non-standard mount declarations** — mount entries that need flags the structured mount-points form does not expose, such as opting a mount out of backup.
+- **Hardware exposure**: granting the container access to specific device classes (GPUs, the `tun` device for VPN containers, USB peripherals) either by passing the device nodes through with Proxmox's device entries, which derive the cgroup permission from the node itself, or by declaring cgroup device permissions and bind mounts of the relevant device files. Prefer device entries for devices with dynamically assigned major numbers, such as the NVIDIA GPU; hard-coded cgroup permissions for those go stale when the numbering changes.
+- **Non-standard mount declarations**: mount entries that need flags the structured mount-points form does not expose, such as opting a mount out of backup.
 
 This section is intentionally lower-level than the rest of the schema. Edits here should be informed by the relevant Proxmox documentation; the homelab does not validate them beyond passing them through.
 
@@ -120,13 +120,13 @@ The configuration section, under the `ansible:` key, declares the roles to apply
 
 Variable values can pull from the runner's environment using `lookup('ansible.builtin.env', '<NAME>')` to surface secrets without committing them to the repository. This is how credentials reach the container; see [concepts/secrets-and-state](../concepts/secrets-and-state.md).
 
-The order of roles is significant — they execute in the order listed, and the codeowner's convention is base setup, then container runtime if needed, then hardware drivers if needed, then service-specific roles. See [concepts/service-lifecycle](../concepts/service-lifecycle.md).
+The order of roles is significant: they execute in the order listed, and the codeowner's convention is base setup, then container runtime if needed, then hardware drivers if needed, then service-specific roles. See [concepts/service-lifecycle](../concepts/service-lifecycle.md).
 
 A small inline-tasks form exists for one-off configuration that does not justify a role. Use it sparingly; when it grows past a handful of tasks, lift it into a role under `ansible/roles/<name>/`.
 
 ## VMID ranges
 
-The VMID space is partitioned by purpose: `100–199` for infrastructure containers, `200–499` for applications, `500–599` for CI runners, `600–699` for apply runners. The ranges are conventions, not enforced limits, and exist so that anyone looking at a number can immediately tell what kind of container it is. See [concepts/networking](../concepts/networking.md) for the addressing model that the VMID feeds into.
+The VMID space is partitioned by purpose: `100-199` for infrastructure containers, `200-499` for applications, `500-599` for CI runners, `600-699` for apply runners. The ranges are conventions, not enforced limits, and exist so that anyone looking at a number can immediately tell what kind of container it is. See [concepts/networking](../concepts/networking.md) for the addressing model that the VMID feeds into.
 
 The address follows from the VMID, by a rule per range:
 
@@ -135,12 +135,12 @@ The address follows from the VMID, by a rule per range:
 - CI runners take `10.20.5.<vmid - 499>`: `501` is `10.20.5.2`, `502` is `10.20.5.3`.
 - Apply runners take `10.20.6.<vmid - 599>`: `600` is `10.20.6.1`.
 
-Set `ip_address` accordingly — nothing derives it for you.
+Set `ip_address` accordingly; nothing derives it for you.
 
-An apply runner's file is read by the bootstrap, not by the `terraform_lxc` and `ansible_lxc` operations, which refuse the `600–699` range. The bootstrap accepts only a subset of the provisioning fields and requires `ostemplate`; see [create-runner](../runbooks/create-runner.md) for the list and the reasons.
+An apply runner's file is read by the bootstrap, not by the `terraform_lxc` and `ansible_lxc` operations, which refuse the `600-699` range. The bootstrap accepts only a subset of the provisioning fields and requires `ostemplate`; see [create-runner](../runbooks/create-runner.md) for the list and the reasons.
 
 ## What the schema does not describe
 
-The schema describes a container at rest: what it is, what shape it has, what configuration it should converge to. It does not describe operational state (whether the container is currently running), runtime metrics, or the relationship between containers. Cross-cutting concerns — DNS records, reverse-proxy entries, monitoring scrape targets — live in their own files and are linked to a container only through the VMID-as-identity convention.
+The schema describes a container at rest: what it is, what shape it has, what configuration it should converge to. It does not describe operational state (whether the container is currently running), runtime metrics, or the relationship between containers. Cross-cutting concerns (DNS records, reverse-proxy entries, monitoring scrape targets) live in their own files and are linked to a container only through the VMID-as-identity convention.
 
 A container file is not a complete description of a *service*. A service exists when its container exists and the cross-cutting entries that make it discoverable exist. See [concepts/service-lifecycle](../concepts/service-lifecycle.md).

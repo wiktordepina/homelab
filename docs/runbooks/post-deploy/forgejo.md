@@ -2,7 +2,7 @@
 
 ## What the service is
 
-Forgejo runs as a native binary in LXC 216 at `10.20.1.216`, configured by the `forgejo` Ansible role, and hosts the git repositories that are not on GitHub. Forgejo Actions runs their CI on the runners in 501 and 502 — see [create-runner](../create-runner.md) for that pairing, which is a separate procedure.
+Forgejo runs as a native binary in LXC 216 at `10.20.1.216`, configured by the `forgejo` Ansible role, and hosts the git repositories that are not on GitHub. Forgejo Actions runs their CI on the runners in 501 and 502; see [create-runner](../create-runner.md) for that pairing, which is a separate procedure.
 
 ## Who holds what
 
@@ -21,7 +21,7 @@ Every call below that shows `<matagoth-token>` needs a token for `matagoth`, the
 
 Repositories that carry CI live in the `matagoth-zaibatsu` organisation, not under the `matagoth` user. The reason is `forge-ci` (below): it is not an admin and every repository is private, so it must be granted access explicitly, and an organisation team is where those grants live. They are deliberately made one repository at a time rather than inherited by every repository, because a team's access is only as contained as the token that carries it.
 
-Organisations cannot be created by the `forgejo` role — the local admin CLI has no equivalent of `admin user create` for them, and the API needs a token the role does not hold. `app.ini` stops non-admins creating organisations, but `matagoth` is an admin, so this is a manual step rather than a configuration change.
+Organisations cannot be created by the `forgejo` role: the local admin CLI has no equivalent of `admin user create` for them, and the API needs a token the role does not hold. `app.ini` stops non-admins creating organisations, but `matagoth` is an admin, so this is a manual step rather than a configuration change.
 
 **Create the organisation**, signed in as `matagoth`:
 
@@ -235,7 +235,7 @@ curl -s -H "Authorization: token <matagoth-token>" \
 # {"enable_push": false, "enable_merge_whitelist": true, "merge_whitelist_usernames": ["matagoth"], "apply_to_admins": true}
 ```
 
-Repositories move in with a transfer. Transferring into an organisation you already own completes immediately — there is no pending invitation to accept — and issues, pull requests, releases, Actions history and existing collaborators all survive it:
+Repositories move in with a transfer. Transferring into an organisation you already own completes immediately (there is no pending invitation to accept) and issues, pull requests, releases, Actions history and existing collaborators all survive it:
 
 ```bash
 curl -X POST \
@@ -270,9 +270,9 @@ POST $GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pulls
 404 {"message":"Can't read pulls or can't read UnitTypeCode"}
 ```
 
-A `permissions:` block in the workflow changes nothing — the unit is granted on the forge, not claimed by a workflow. Pushing a branch and cutting a Release both work with the automatic token; opening a pull request is the one thing that does not.
+A `permissions:` block in the workflow changes nothing: the unit is granted on the forge, not claimed by a workflow. Pushing a branch and cutting a Release both work with the automatic token; opening a pull request is the one thing that does not.
 
-The answer is a dedicated non-admin account, `forge-ci`, whose token is exposed to workflows as the secret `FORGE_CI_TOKEN`. The `forgejo` role creates that account and asserts it is not an admin, so only the token itself is manual — it is issued by the service and displayed once.
+The answer is a dedicated non-admin account, `forge-ci`, whose token is exposed to workflows as the secret `FORGE_CI_TOKEN`. The `forgejo` role creates that account and asserts it is not an admin, so only the token itself is manual: it is issued by the service and displayed once.
 
 **Mint the token** on the Forgejo container:
 
@@ -288,7 +288,7 @@ su - git -c '/usr/local/bin/forgejo --config /etc/forgejo/app.ini \
 # 40 hexadecimal characters, printed once and never retrievable again
 ```
 
-`write:repository` covers pulls, contents and releases, and nothing else — the token cannot read `/api/v1/user`, which is expected rather than a symptom. Add `read:user` only if something turns out to need it.
+`write:repository` covers pulls, contents and releases, and nothing else; the token cannot read `/api/v1/user`, which is expected rather than a symptom. Add `read:user` only if something turns out to need it.
 
 **Install it as a secret on each repository that uses it, and on no other.** Forgejo has no instance-level Actions secret; the admin panel offers global *variables* only, and the API exposes secrets at repository, organisation and user level. Set it in the repository's settings:
 
@@ -306,7 +306,7 @@ curl -X PUT \
   https://forge.homelab.matagoth.com/api/v1/repos/matagoth-zaibatsu/<repo>/actions/secrets/FORGE_CI_TOKEN
 ```
 
-The value is write-only afterwards. If it is ever lost, mint a new one and overwrite the secret rather than hunting for the old one — nothing else stores a copy, deliberately. A second repository that needs it gets its own copy of the same value, set the same way.
+The value is write-only afterwards. If it is ever lost, mint a new one and overwrite the secret rather than hunting for the old one; nothing else stores a copy, deliberately. A second repository that needs it gets its own copy of the same value, set the same way.
 
 The level is the point. An **organisation** secret would be one copy reaching every repository in `matagoth-zaibatsu`, which is convenient and is how this started. But any account that can push a branch to a repository with Actions enabled can add a workflow that prints every secret that repository receives. With an organisation secret, write access on *any* organisation repository becomes `forge-ci`'s write access on every repository in the `ci` team, which is exactly the reach the `agents` team is designed to withhold from `matabot`. At repository level, the token is exposed only where it is used, and those repositories are kept out of `agents`.
 
@@ -320,7 +320,7 @@ curl -s -H "Authorization: token <matagoth-token>" \
 # (no output)
 ```
 
-There is no API to *list* user-level secrets — `GET /api/v1/user/actions/secrets` is a 404, unlike its organisation equivalent — so check `https://forge.homelab.matagoth.com/user/settings/actions/secrets` by eye. Delete a stray copy with:
+There is no API to *list* user-level secrets: `GET /api/v1/user/actions/secrets` is a 404, unlike its organisation equivalent, so check `https://forge.homelab.matagoth.com/user/settings/actions/secrets` by eye. Delete a stray copy with:
 
 ```bash
 curl -X DELETE \
@@ -331,9 +331,9 @@ curl -X DELETE \
 
 Moving the token from organisation to repository level means minting a new one: the organisation secret is write-only, so its value cannot be copied across. Set the new value on each repository first, prove a workflow still opens its pull request (section 3), then delete the organisation copy.
 
-Deleting the secret does not revoke the token it held, and **a superseded `forge-ci` token cannot be revoked without more work than it sounds**. The admin CLI generates tokens but neither lists nor deletes them, and `DELETE /api/v1/users/forge-ci/tokens/<name>` authenticates with basic auth *as `forge-ci`* — an account whose password is random and discarded at creation, so nobody holds it. Revoking one means setting a password on the account first, deleting the token with it, and letting the next converge clear the must-change-password flag that `admin user change-password` re-arms.
+Deleting the secret does not revoke the token it held, and **a superseded `forge-ci` token cannot be revoked without more work than it sounds**. The admin CLI generates tokens but neither lists nor deletes them, and `DELETE /api/v1/users/forge-ci/tokens/<name>` authenticates with basic auth *as `forge-ci`*, an account whose password is random and discarded at creation, so nobody holds it. Revoking one means setting a password on the account first, deleting the token with it, and letting the next converge clear the must-change-password flag that `admin user change-password` re-arms.
 
-The consequence is worth stating rather than discovering: **minting a replacement `forge-ci` token leaves the old one live**, with identical access, until that dance is done. Rotate only when there is a reason to, not as routine hygiene.
+The consequence: **minting a replacement `forge-ci` token leaves the old one live**, with identical access, until that dance is done. Rotate only when there is a reason to, not as routine hygiene.
 
 ## 3. Confirm it
 
@@ -351,7 +351,7 @@ The token's scope bounds what `forge-ci` *may* do; the team grant is what gives 
     test "$code" -lt 300
 ```
 
-A 2xx and a pull request authored by `forge-ci` is the whole proof. Forgejo exposes no log-fetch API, so read the outcome from the job's own status — `fj actions tasks` lists it — which is why the probe is a step that fails loudly rather than one that prints and passes.
+A 2xx and a pull request authored by `forge-ci` is the whole proof. Forgejo exposes no log-fetch API, so read the outcome from the job's own status (`fj actions tasks` lists it), which is why the probe is a step that fails loudly rather than one that prints and passes.
 
 ## On the blast radius
 

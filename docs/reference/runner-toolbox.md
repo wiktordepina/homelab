@@ -9,7 +9,7 @@ The toolbox bundles, conceptually:
 - **Terraform**. Providers are fetched from the public registry at `terraform init` time; the Proxmox provider is the upstream Telmate release, pinned to an exact version in each Terraform root, and the committed `.terraform.lock.hcl` files pin the provider checksums so every run resolves the same build.
 - **Ansible** with the collections the homelab's roles depend on.
 - **Linting tools** for YAML, Ansible, and Terraform, plus a playbook syntax checker.
-- **General utilities** — shell, JSON and YAML processors, networking and SSH clients, version control — that the wrapper scripts rely on.
+- **General utilities** (shell, JSON and YAML processors, networking and SSH clients, version control) that the wrapper scripts rely on.
 - **The wrapper scripts themselves** under `runner-toolbox/scripts/` (see below), copied in at image build time.
 
 Versions are pinned at build time and not part of this document; they live next to the image's build inputs (`runner-toolbox/Dockerfile`, `runner-toolbox/pyproject.toml`, `runner-toolbox/uv.lock`) and are updated there.
@@ -33,13 +33,13 @@ The repository's working tree is also mounted in at `/build`, since wrapper scri
 
 If any of these mounts is missing or empty, operations fail in characteristic ways: missing secrets produce authentication errors, missing state files cause Terraform to plan as if everything were new, missing SSH keys cause Ansible to be unable to connect.
 
-A secret file that is *present* but unreadable fails the same way as one that is absent, and this is easier to cause than it looks. The runner is an unprivileged container, so every file on the secrets mount appears inside it as owned by `nobody:nogroup` regardless of who owns it on the host — the world-read bit is the only thing that makes any of them readable. A secret written `0600` on the host, which is the instinctive mode for a secret, is silently invisible to the runner. Match the mode of the files already there.
+A secret file that is *present* but unreadable fails the same way as one that is absent, and this is easier to cause than it looks. The runner is an unprivileged container, so every file on the secrets mount appears inside it as owned by `nobody:nogroup` regardless of who owns it on the host: the world-read bit is the only thing that makes any of them readable. A secret written `0600` on the host, which is the instinctive mode for a secret, is silently invisible to the runner. Match the mode of the files already there.
 
 ## How to invoke it
 
 `./run/execute_runner` is the documented entry point. It takes the name of a control-plane operation (one of the wrapper scripts under `runner-toolbox/scripts/`) and any arguments the operation needs, sets up the mounts and environment, and runs the toolbox image. Do not invoke `docker` directly; `./run/execute_runner` is the API.
 
-Invoking `./run/execute_runner` from a developer machine is unsupported by design — the secrets and state mounts only exist on the runner. A laptop has the wrapper, but using it produces immediate errors because the inputs it depends on are not present. The codeowner intends this — see [concepts/runner-model](../concepts/runner-model.md).
+Invoking `./run/execute_runner` from a developer machine is unsupported by design: the secrets and state mounts only exist on the runner. A laptop has the wrapper, but using it produces immediate errors because the inputs it depends on are not present. The codeowner intends this; see [concepts/runner-model](../concepts/runner-model.md).
 
 ## The control-plane operations
 
@@ -78,7 +78,7 @@ Both operations refuse apply runners (`600-699`). Those are created and converge
 
 **Repository linting** (`./run/lint`). Run the suite of static checks against the working tree. It also checks the service catalogue, renders the stack templates and confirms the workflow dropdowns match the config files. Like `./run/patch-report`, it is safe to run on a developer machine, since it neither reads secrets nor writes state.
 
-A few smaller operations exist for plumbing — `ntfy_workflow_status` for workflow notifications, `render_lxc_playbook`, `render_vm_playbook`, and `render_external_host_playbook` for generating per-host playbooks on demand — and are not normally invoked by hand.
+A few smaller operations exist for plumbing (`ntfy_workflow_status` for workflow notifications, `render_lxc_playbook`, `render_vm_playbook`, and `render_external_host_playbook` for generating per-host playbooks on demand) and are not normally invoked by hand.
 
 ## Lifecycle of the image
 
@@ -94,4 +94,4 @@ If `runner-toolbox/` has uncommitted changes, which only happens in a manual run
 
 Adding a tool to the toolbox is a change to `runner-toolbox/Dockerfile` or, for a Python package, `runner-toolbox/pyproject.toml`. The exact Python versions are in `runner-toolbox/uv.lock`, so run `uv lock` in `runner-toolbox/` after editing `pyproject.toml`. After the change, the next image build picks the tool up. Wrapper scripts under `runner-toolbox/scripts/` that want to use the new tool should also be updated; otherwise the tool is present but unused.
 
-Tools that are useful only on a developer machine — IDE plugins, formatters that are not part of the lint suite — do not belong in the toolbox. The codeowner keeps the toolbox focused on the apply path because that is what makes its contents easy to reason about.
+Tools that are useful only on a developer machine (IDE plugins, formatters that are not part of the lint suite) do not belong in the toolbox. The codeowner keeps the toolbox focused on the apply path because that is what makes its contents easy to reason about.

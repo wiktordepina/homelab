@@ -28,7 +28,7 @@ For the procedure, see [runbooks/add-service](../runbooks/add-service.md). For w
 
 ## Top-level shape
 
-The file has two top-level keys. `categories:` declares the presentation hierarchy; `services:` declares the entries themselves. Both are ordered lists, and both orders are meaningful — they are the order the dashboard renders in.
+The file has two top-level keys. `categories:` declares the presentation hierarchy; `services:` declares the entries themselves. Both are ordered lists, and both orders are meaningful: they are the order the dashboard renders in.
 
 Keeping the service list flat, rather than nesting entries inside their categories, is intentional. The proxy and the DNS records have no interest in presentation, and a flat list keeps those consumers reading a simple sequence while the dashboard does the grouping.
 
@@ -57,17 +57,17 @@ Each entry names a service and says where it lives:
 
 The published address is derived from `name`, never written out. An entry that repeats its own URL in a second field is a bug waiting to drift; if you find yourself wanting one, the derivation is the thing to change.
 
-`upstream` is the only place a backend address appears. It carries the scheme because backends disagree about TLS — several present self-signed certificates, which the proxy is configured not to verify.
+`upstream` is the only place a backend address appears. It carries the scheme because backends disagree about TLS: several present self-signed certificates, which the proxy is configured not to verify.
 
 ## The two exception flags
 
-`proxy: false` describes something worth listing on the index but not routing — a device with its own address that the proxy has no business fronting. The dashboard does not handle this case yet: the tile links to the proxied name, which will not resolve. `listed: false` describes the opposite: something routed but not worth a tile, of which the index itself is the obvious example, since a dashboard listing itself is noise.
+`proxy: false` describes something worth listing on the index but not routing, a device with its own address that the proxy has no business fronting. The dashboard does not handle this case yet: the tile links to the proxied name, which will not resolve. `listed: false` describes the opposite: something routed but not worth a tile, of which the index itself is the obvious example, since a dashboard listing itself is noise.
 
 Both default to true, so the common case declares neither.
 
 ## Icons
 
-Icon slugs resolve against the dashboard's bundled icon set, with `mdi-` prefixed names falling back to Material Design Icons for services the set does not cover. A slug that does not resolve renders as a blank tile rather than failing the deploy, so a typo here is cosmetic and survives to production — worth checking against the icon set when adding an entry.
+Icon slugs resolve against the dashboard's bundled icon set, with `mdi-` prefixed names falling back to Material Design Icons for services the set does not cover. A slug that does not resolve renders as a blank tile rather than failing the deploy, so a typo here is cosmetic and survives to production; worth checking against the icon set when adding an entry.
 
 ## Validation
 

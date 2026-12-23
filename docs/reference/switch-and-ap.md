@@ -6,7 +6,7 @@ They are outside IaC because two rarely changed devices do not justify the tooli
 
 ## Hardware
 
-- **Switch:** TP-Link TL-SG2008P. Eight Gigabit ports; ports 1–4 are PoE-capable. Hostname `switch.home.matagoth.com`, address `192.168.200.50` (DHCP-reserved on OPNsense).
+- **Switch:** TP-Link TL-SG2008P. Eight Gigabit ports; ports 1-4 are PoE-capable. Hostname `switch.home.matagoth.com`, address `192.168.200.50` (DHCP-reserved on OPNsense).
 - **Access point:** model not currently recorded. Hostname `accesspoint.home.matagoth.com`, address `192.168.200.60` (DHCP-reserved on OPNsense). Powered over Ethernet from the switch. Capturing the model is a small piece of outstanding debt; the IP and MAC are visible in the OPNsense DHCP map but the device's own UI is the canonical source for everything else.
 
 Both devices' configuration lives only on the device itself. There is no exported configuration under version control.
@@ -17,9 +17,9 @@ Three VLAN tags are in use across this fabric. The upstream router defines them;
 
 | Tag | Switch VLAN name | OPNsense interface | Subnet              | Purpose |
 |-----|-------------------|--------------------|---------------------|---------|
-| 1   | `System-VLAN`     | `lan` / `igc0`     | `192.168.200.0/16`  | Management — switch, AP, Proxmox host |
-| 10  | `Core`            | `opt4` / `vlan0.10`| `10.10.0.0/16`      | CORE — phones, laptops, the main SSID |
-| 50  | `IoT`             | `opt5` / `vlan0.50`| `10.50.0.0/16`      | IOT — TVs, consoles, smart bulbs, sensors, the IoT SSID |
+| 1   | `System-VLAN`     | `lan` / `igc0`     | `192.168.200.0/16`  | Management: switch, AP, Proxmox host |
+| 10  | `Core`            | `opt4` / `vlan0.10`| `10.10.0.0/16`      | CORE: phones, laptops, the main SSID |
+| 50  | `IoT`             | `opt5` / `vlan0.50`| `10.50.0.0/16`      | IOT: TVs, consoles, smart bulbs, sensors, the IoT SSID |
 
 The DMZ subnet (`10.20.0.0/16`, where the LXC fleet lives) and the DIRECT subnet (`10.100.0.0/16`, the wired desktop) do not traverse this switch. DMZ is a direct cable from the Proxmox host's `enp100s0` to OPNsense `igc1`; DIRECT is a direct cable from a workstation to OPNsense `igc2`.
 
@@ -51,7 +51,7 @@ flowchart LR
 | 7    | no  | Proxmox `eno1`   | Access on VLAN 1 (management). The Proxmox host's management interface. |
 | 8    | no  | OPNsense `igc0`  | Trunk: VLANs 10 and 50 tagged, VLAN 1 native (untagged). |
 
-The two PoE-powered access ports for IoT devices (Hue hub on P2, PlayStation on P4) are conventional access ports — untagged member of VLAN 50, with VLAN 1 explicitly removed so the device cannot accidentally join the management VLAN.
+The two PoE-powered access ports for IoT devices (Hue hub on P2, PlayStation on P4) are conventional access ports: untagged member of VLAN 50, with VLAN 1 explicitly removed so the device cannot accidentally join the management VLAN.
 
 ## Trunk shapes
 
@@ -59,7 +59,7 @@ Two trunk shapes coexist on this switch, intentionally different.
 
 The **classic trunk** carries VLAN 1 untagged (as the native VLAN) and VLANs 10 and 50 tagged. Port 1 (to the AP) and port 8 (to OPNsense) use this shape. It matches what OPNsense expects on its `lan` interface (`igc0` carries the management subnet without a tag) and what the AP expects so its own management traffic can flow.
 
-The **all-tagged trunk** on port 6 carries VLANs 1, 10, and 50 all tagged, with no untagged native. This shape exists because the Proxmox-side bridge (`vmbr2`) is consumed by guests with explicit per-NIC VLAN tags — there is no host-originated traffic on this bridge that would benefit from a native VLAN. Symmetric tagging on both ends of the cable removes a class of confusion that arises when one end strips a tag the other end is asserting.
+The **all-tagged trunk** on port 6 carries VLANs 1, 10, and 50 all tagged, with no untagged native. This shape exists because the Proxmox-side bridge (`vmbr2`) is consumed by guests with explicit per-NIC VLAN tags: there is no host-originated traffic on this bridge that would benefit from a native VLAN. Symmetric tagging on both ends of the cable removes a class of confusion that arises when one end strips a tag the other end is asserting.
 
 Access ports for IoT or CORE devices follow the same pattern as ports 2 and 4: untagged member of the relevant VLAN, with VLAN 1 explicitly removed.
 
