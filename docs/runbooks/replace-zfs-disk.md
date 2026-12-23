@@ -8,7 +8,7 @@ This runbook covers the replacement procedure end-to-end with the actual command
 
 Two things to check before opening the case.
 
-**Is the disk actually failing?** A disk that has been kicked out of the pool can come back. Check the pool status; transient errors clear themselves on a scrub, persistent errors do not. Check the disk's SMART data for the underlying cause. A disk with a small number of read errors and no reallocations may simply have a flaky cable; reseating sometimes fixes it without a swap. A disk with growing reallocations or pending sectors needs to be replaced.
+**Is the disk actually failing?** A disk that has been kicked out of the pool can come back. Check the pool status. Check the disk's SMART data for the underlying cause. A disk with a small number of read errors and no reallocations may simply have a flaky cable; reseating sometimes fixes it without a swap. After reseating, run `zpool clear zpool <disk-id>` and then `zpool scrub zpool`; if the counters rise again, replace the disk. A disk with growing reallocations or pending sectors needs to be replaced.
 
 ```bash
 zpool status
@@ -17,7 +17,7 @@ smartctl -a /dev/disk/by-id/<failing-disk-id>
 
 **Is a replacement on hand?** The pool is healthy in the degraded state for as long as no other disk fails. Resilver windows scale with pool size and can stretch into days for large pools, during which redundancy is reduced or absent. Replace as soon as a fresh disk is available; do not delay.
 
-The replacement should match the existing disks in size and performance class. A larger disk is acceptable but its extra capacity is wasted until every disk in the pool is upgraded.
+The replacement must be at least 8 TB. The current drives are SMR, which resilvers slowly, so prefer a CMR drive; mixing the two is fine. A larger disk is acceptable but its extra capacity is wasted until every disk in the pool is upgraded.
 
 ## 1. Identify the failing disk
 
@@ -64,6 +64,8 @@ zpool status -g zpool    # same rows in the same order, with GUIDs instead of na
 
 The pool has no redundancy left at this point, and the data disks are the same model. Pulling the wrong one takes the pool down.
 
+If the disk is still `ONLINE` and there is a free port, there is a safer order: attach the new disk first, run step 3 with the old disk's by-id name in place of the GUID, and remove the old disk after the resilver. The pool keeps whatever the old disk can still read.
+
 1. Take the failing disk out of the pool, then check that every other disk is still `ONLINE`:
 
 ```bash
@@ -73,7 +75,7 @@ zpool status zpool
 
 If ZFS answers `no valid replicas`, stop: the disk you named is one the pool still needs.
 
-2. Power down the host. Hot-swap only if you are sure the cage supports it.
+2. Power down the host. Hot-swap only if you are sure the cage supports it. Shutting down PVE stops every guest, including DNS (100, 201), the proxy (110), Home Assistant (206) and the apply runner (600). `./run/pve-ssh` uses a bare address, so it works as soon as the host is back; check the guests then with `./run/pve-ssh 'pct list; qm list'`.
 3. Find the drive whose label carries the failing disk's serial, and remove it. Read the serial on the label before unplugging anything; the position in the case does not tell you which disk it is.
 4. Insert the replacement and start the host.
 5. Confirm the kernel sees it and has assigned a stable identifier:
@@ -199,17 +201,19 @@ Then:
 
 The replacement procedure is a recovery; the practices that reduce how often it is needed are:
 
-- **Regular scrubs.** A scheduled monthly or quarterly scrub catches latent errors before they accumulate into a disk eviction.
-- **SMART monitoring.** A monitoring agent that reads SMART data and alerts on early indicators (reallocated sectors, pending sectors, ATA errors, read error rates) gives advance warning that a disk is on its way out.
+- **Regular scrubs.** In place: `/etc/cron.d/zfsutils-linux` scrubs the pool on the second Sunday of each month. A scrub catches latent errors before they accumulate into a disk eviction.
+- **SMART monitoring.** Collected, but nothing alerts on it: telegraf reads SMART data on the host. Early indicators such as reallocated or pending sectors give warning that a disk is on its way out, so look at them now and then.
+- **Pool state on a dashboard.** In place: Grafana has a ZFS pool overview.
 - **Cold spares.** A spare disk on hand turns a multi-day "wait for delivery" into a same-day swap. For a single-tolerance pool, this is the difference between a calm replacement and a stressful one.
-- **Pool health alerts via ZED.** The ZFS event daemon can be configured to send email when the pool changes state. Out of the box it is silent; the one-time configuration is in `/etc/zfs/zed.d/zed.rc`:
+- **Pool health alerts via ZED.** Not in place. The ZFS event daemon runs, but it mails the local `root` user, and the host does not send mail anywhere. It can post to ntfy, which is where the homelab's other alerts go. The settings are in `/etc/zfs/zed.d/zed.rc`:
 
   ```bash
-  ZED_EMAIL_ADDR="alerts@example.com"
-  ZED_NOTIFY_VERBOSE=1
+  ZED_NTFY_URL="http://10.20.1.202"
+  ZED_NTFY_TOPIC="homelab-alerts"
+  ZED_NTFY_ACCESS_TOKEN="<token>"
   ```
 
-  Restart the daemon (`systemctl restart zfs-zed`) for the change to take effect.
+  Restart the daemon (`systemctl restart zfs-zed`) for the change to take effect. ntfy runs on this host, so an alert raised while 202 is down is lost.
 
 ## Related references
 

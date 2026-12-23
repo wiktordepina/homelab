@@ -48,12 +48,12 @@ Each entry names a service and says where it lives:
 | `title` | | Display name. Defaults to `name` |
 | `category` | ✅ | Name of a declared category |
 | `subcategory` | ✅ | Name of a subcategory declared within that category |
-| `upstream` | ✅ | Backend URL the proxy forwards to, with scheme, port and trailing slash |
+| `upstream` | ✅ | Backend URL the proxy forwards to, with scheme, optional port and trailing slash (lint checks only the scheme) |
 | `description` | ✅ | One line, shown beneath the title on the dashboard |
 | `icon` | ✅ | Icon slug (see below) |
 | `proxy` | | Set `false` to keep the entry out of DNS and the proxy. Defaults to true |
 | `listed` | | Set `false` to keep the entry off the dashboard. Defaults to true |
-| `allow` | | Addresses or networks the proxy lets through to this entry; everyone else gets a `403`. Defaults to everyone |
+| `allow` | | Addresses or networks the proxy lets through to this entry; everyone else gets a `403`. Defaults to everyone. The dashboard's status check comes from the dashboard host, so leave that host out and the tile shows an error |
 
 The published address is derived from `name`, never written out. An entry that repeats its own URL in a second field is a bug waiting to drift; if you find yourself wanting one, the derivation is the thing to change.
 
@@ -61,7 +61,7 @@ The published address is derived from `name`, never written out. An entry that r
 
 ## The two exception flags
 
-`proxy: false` describes something worth listing on the index but not routing — a device with its own address that the proxy has no business fronting. `listed: false` describes the opposite: something routed but not worth a tile, of which the index itself is the obvious example, since a dashboard listing itself is noise.
+`proxy: false` describes something worth listing on the index but not routing — a device with its own address that the proxy has no business fronting. The dashboard does not handle this case yet: the tile links to the proxied name, which will not resolve. `listed: false` describes the opposite: something routed but not worth a tile, of which the index itself is the obvious example, since a dashboard listing itself is noise.
 
 Both default to true, so the common case declares neither.
 
@@ -71,10 +71,10 @@ Icon slugs resolve against the dashboard's bundled icon set, with `mdi-` prefixe
 
 ## Validation
 
-`lint` checks the catalogue without needing infrastructure access: every service must reference a category and subcategory that exist, names must be unique, and the required fields must be present. Because the same file feeds three control planes, a typo that lint does not catch surfaces as a missing DNS record or a missing proxy block rather than as an obvious error, which is why the check runs on every change.
+`lint` checks the catalogue without needing infrastructure access: every service must reference a category and subcategory that exist, names must be unique, the required fields must be present, `upstream` must start with `http://` or `https://`, and `allow` must be a non-empty list of valid addresses. Because the same file feeds three control planes, a typo that lint does not catch surfaces as a missing DNS record or a missing proxy block rather than as an obvious error, which is why the check runs on every change.
 
 ## Relationship to the internal zone
 
-The catalogue governs the *public-facing* internal zone — the proxied `homelab.matagoth.com` names that a browser uses. It does not govern `home.matagoth.com`, the direct host-to-host zone, whose records point at real addresses and exist so containers can find each other without traversing the proxy. Those records remain declared individually in Terraform.
+The catalogue governs the LAN-side reverse-proxy zone, the proxied `homelab.matagoth.com` names that a browser uses. It does not expose anything to the internet; see [domains-and-tls](../concepts/domains-and-tls.md). It does not govern `home.matagoth.com`, the direct host-to-host zone, whose records point at real addresses and exist so containers can find each other without traversing the proxy. Those records remain declared individually in Terraform.
 
 A service commonly appears in both: once as a direct address for machine-to-machine traffic, once through the proxy for browsers.

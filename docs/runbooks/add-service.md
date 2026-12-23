@@ -35,12 +35,15 @@ A new LXC service touches the following layers. All of them belong in one commit
 5. **Monitoring scrape**, if the service exposes metrics. Add a scrape entry under the `prometheus` role pointing the metrics collector at the service's address.
 6. **CI matrix and dispatch dropdown.** Add the new VMID to the deploy workflow's matrix in `.github/workflows/homelab_iac.yml` so routine applies include it, and add an `<vmid> - <hostname>` entry to the `workflow_dispatch.vmid.options` list in `.github/workflows/_lxc.yml` (or `_vm.yml` for a VM) so manual dispatch picks the right host without a lookup. Lint enforces 1:1 between the YAML files and the dropdown — drift fails CI.
 7. **Secrets**, if the service needs them. Add the credentials on PVE (see [Adding a secret](#adding-a-secret)), and reference them from the role's variables (via `lookup('ansible.builtin.env', '<NAME>')`) or from a templated environment value in the relevant compose file.
+8. **Persistent data**, if it must outlive the container. Create the dataset on PVE before the first apply (`zfs create zpool/<name> && chown 100000:100000 /zpool/<name>`) and mount it with a `pve_extra` line.
+9. **Version pin watch**, if the role or stack pins a version. Add an entry to `config/patching/upstreams.yaml`, or the weekly drift report will not notice new releases.
+10. **Dashboard**, if the scraped metrics are worth a view. Add a JSON file under the `graphana` role's `files/dashboards/`.
 
 Anything genuinely service-specific that you would need to know later — credentials it needs, manual steps after first apply, idiosyncratic upstream behaviour — is captured either in the role's notes or in the [post-deploy-setup runbook](post-deploy-setup.md).
 
 ## The lockstep, for a new VM
 
-A VM service touches the same layers as an LXC, with two structural differences: the declaration lives under `config/vm/<vmid>.yaml`, and the `bluetooth_host`-style host-side companion role of an LXC special case is not needed because VMs have their own kernel.
+A VM service touches the same layers as an LXC. The structural difference is that the declaration lives under `config/vm/<vmid>.yaml`.
 
 1. **VM declaration.** Add `config/vm/<vmid>.yaml`. Schema and field reference: [reference/vm-schema](../reference/vm-schema.md). USB pass-through, when needed, is declared as a list under `usb_passthrough:` — no host-side cgroup or bind-mount setup required.
 2. **Configuration role, if needed.** Roles target the VM over SSH on the same `10.20.1.<vmid>` address as for LXCs; an Ansible role written for an LXC works inside a VM unchanged unless it relies on LXC-specific kernel behaviour.
@@ -128,24 +131,25 @@ The full set of `./run/execute_runner` operations:
 
 ## Worked example: a new dedicated-LXC service
 
-Adding a hypothetical `myservice` on VMID 212 with a docker-compose stack and a browser UI proxied at `myservice.homelab.matagoth.com`. The lockstep below is a single commit covering all the layers.
+Adding a hypothetical `myservice` with a docker-compose stack and a browser UI proxied at `myservice.homelab.matagoth.com`. The lockstep below is a single commit covering all the layers.
 
 ### 1. Container declaration
 
-`config/lxc/212.yaml`:
+`config/lxc/<vmid>.yaml`:
 
 ```yaml
 ---
 terraform:
-  vmid: 212
+  vmid: <vmid>
   hostname: myservice
-  ip_address: 10.20.1.212/16
+  ip_address: 10.20.1.<vmid>/16
   nameserver: 10.20.0.1
   cpu_core_count: 4
   memory: 4096
   swap: 512
   start_on_boot: true
   rootfs_size: 50G
+  ostemplate: local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst
 
 ansible:
   roles:
@@ -157,6 +161,8 @@ ansible:
           - name: myservice
             state: up
 ```
+
+Without `ostemplate`, Terraform falls back to an older Debian template. The one you name must already be on PVE; list them with `./run/pve-ssh 'pveam list local'`.
 
 ### 2. Stack definition
 
@@ -190,7 +196,7 @@ In `terraform/dns/services.tf`:
 resource "dns_a_record_set" "myservice" {
   zone      = "home.matagoth.com."
   name      = "myservice"
-  addresses = ["10.20.1.212"]
+  addresses = ["10.20.1.<vmid>"]
   ttl       = 500
 }
 ```
@@ -204,7 +210,7 @@ In `config/services.yaml`, append to the `services:` list:
     title: My Service
     category: automation
     subcategory: workflows
-    upstream: http://10.20.1.212:8080/
+    upstream: http://10.20.1.<vmid>:8080/
     description: What this service is for
     icon: myservice
 ```
@@ -218,8 +224,8 @@ The `category` and `subcategory` must already be declared in the `categories:` b
 Once merged, one at a time:
 
 ```bash
-gh workflow run _lxc.yml --ref main -f vmid="212 - myservice" -f tf_action=plan
-gh workflow run _lxc.yml --ref main -f vmid="212 - myservice" -f tf_action=apply
+gh workflow run _lxc.yml --ref main -f vmid="<vmid> - myservice" -f tf_action=plan
+gh workflow run _lxc.yml --ref main -f vmid="<vmid> - myservice" -f tf_action=apply
 gh run list --workflow _dns.yml --limit 1   # applied by the merge
 gh workflow run _lxc.yml --ref main -f vmid="210 - prometheus" -f tf_action=apply   # only if a scrape was added
 gh workflow run _lxc.yml --ref main -f vmid="110 - nginx" -f tf_action=apply        # reverse proxy
@@ -323,9 +329,9 @@ Removal is the lockstep in reverse, and the order matters because some steps are
 > [!WARNING]
 > A `destroy` dispatch runs without asking for confirmation and takes the container's root disk with it. Dispatch `plan_destroy` first and check that only this container is listed.
 
-1. **Remove cross-cutting references first** — CI matrix, monitoring scrape, reverse-proxy entries, internal DNS records. Apply each through its respective control plane. None of these is destructive; the homelab tolerates being out of sync at this point.
+1. **Remove cross-cutting references first** — CI matrix (leave the `_lxc.yml` dropdown entry, which the destroy dispatch needs), monitoring scrape, reverse-proxy entries, internal DNS records. Apply each through its respective control plane. None of these is destructive; the homelab tolerates being out of sync at this point.
 2. **Stop the workload** — for a stack, set its state to `destroyed` in the host LXC's `containers:` list and converge the host, which removes its containers and files but keeps its [named volumes](../reference/docker-stacks.md#lifecycle-states); for an LXC, this step is implicit in the next.
 3. **Destroy the container** — `terraform_lxc <vmid> destroy`. This is the irreversible step.
-4. **Delete `config/lxc/<vmid>.yaml` and any `config/docker/<name>/` directory** as the final cleanup, after destruction succeeds.
+4. **Delete `config/lxc/<vmid>.yaml` and any `config/docker/<name>/` directory** as the final cleanup, after destruction succeeds. Remove the YAML and its dropdown entry together, or lint fails; for a stack, drop it from the host's `containers:` list. Remove its secrets, its `upstreams.yaml` pins and its dashboard. Delete its dataset only when the data is no longer wanted.
 
 If any step fails or reveals an unexpected dependency, the situation is recoverable until step three. Doing destruction first and discovering a forgotten reference afterwards is how a service ends up half-removed.

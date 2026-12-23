@@ -18,7 +18,7 @@ Read the notes for the target release and every major release in between, on [th
 Edit the three URLs in `ansible/roles/jellyfin/vars/main.yml` together. Check that each one resolves before committing; Jellyfin removes old builds, so a URL that worked once can 404 later:
 
 ```bash
-for u in $(yq -r '.[]' ansible/roles/jellyfin/vars/main.yml); do
+for u in $(grep -o 'https://[^ ]*' ansible/roles/jellyfin/vars/main.yml); do
   curl -sIL -o /dev/null -w "%{http_code} $u\n" "$u"
 done
 ```
@@ -65,8 +65,10 @@ Leave the service stopped. The server package's install script starts it.
 Dispatch the LXC workflow for 204 from `main`:
 
 ```bash
+last=$(gh run list --workflow=_lxc.yml --limit 1 --json databaseId -q '.[0].databaseId')
 gh workflow run _lxc.yml --ref main -f vmid="204 - jellyfin" -f tf_action=apply
-gh run watch "$(gh run list --workflow=_lxc.yml --limit 1 --json databaseId -q '.[0].databaseId')"
+until run=$(gh run list --workflow=_lxc.yml --limit 1 --json databaseId -q '.[0].databaseId') && [ "$run" != "$last" ]; do sleep 2; done
+gh run watch "$run" --exit-status
 ```
 
 Before installing anything, the role hands any file under `/var/lib/jellyfin` or `/etc/jellyfin` not owned by `jellyfin` back to `jellyfin:jellyfin`, so the migrations can rewrite every file they need to. The role installs ffmpeg first, then the server, whose install script starts Jellyfin, and then the web client. Its handler only makes sure the service is running and never restarts it, so the converge cannot interrupt the migrations.
@@ -77,6 +79,7 @@ Follow the log until the server reports it has started:
 
 ```bash
 ./run/host-ssh 204 journalctl -u jellyfin -f
+# ... [INF] Startup complete 0:03:15.5245957
 ```
 
 Do not restart the service while the migrations are running. When they are done, check the version:
@@ -98,8 +101,10 @@ Migrations cannot be reversed in place. Restore the backup, then pin the previou
 
 ```bash
 ./run/host-ssh 204 systemctl stop jellyfin
-./run/host-ssh 204 'rm -rf /var/lib/jellyfin /etc/jellyfin && tar -C / -xzf /root/jellyfin-backup-<date>.tar.gz'
+./run/host-ssh 204 'b=/root/jellyfin-backup-<date>.tar.gz; gzip -t "$b" && mv /var/lib/jellyfin /var/lib/jellyfin.failed && mv /etc/jellyfin /etc/jellyfin.failed && tar -C / -xzf "$b"'
 ```
+
+The archive is tested first and the failed state is moved aside, so a mistyped date loses nothing. Delete the two `.failed` directories once the old version works.
 
 Revert the URL bump in a PR, merge it and converge 204 again. If the old server version is lower than the one now installed, dpkg refuses the downgrade. Install the old packages by hand before the converge:
 
@@ -119,6 +124,12 @@ On a topic branch, set `ostemplate` in `config/lxc/204.yaml` to the new release'
 
 ```bash
 ./run/host-ssh 204 dpkg-query -W jellyfin-server
+```
+
+204 passes the GPU through, and it will not start if PVE has no device nodes. Check the host first:
+
+```bash
+./run/pve-ssh 'nvidia-smi -L; ls /dev/nvidia0 /dev/nvidiactl /dev/nvidia-uvm'
 ```
 
 Record a baseline to compare against after the restore:
@@ -193,7 +204,7 @@ Apply from the branch once more. Terraform has nothing to change; the role hands
 - `./run/host-ssh 204 'grep VERSION= /etc/os-release; dpkg-query -W jellyfin-server'` shows the new release and the expected version.
 - Signing in as an existing user works, and the plugins listed under Dashboard -> Plugins are loaded.
 - A transcode (lower the bitrate on a client to force one) runs, and its `FFmpeg.Transcode-*.log` under `/var/log/jellyfin` shows `speed=` above `1x`. Use the hardware acceleration setting 204 had before the rebuild.
-- If 204 lists `gpu_drivers`: `./run/host-ssh 204 nvidia-smi -L` lists the GPU, and the transcode above runs with NVIDIA NVENC selected under Dashboard -> Playback -> Transcoding. This needs the host's driver loaded: `./run/pve-ssh nvidia-smi -L` must list the GPU first.
+- `./run/host-ssh 204 nvidia-smi -L` lists the GPU, and the transcode above runs with NVIDIA NVENC selected under Dashboard -> Playback -> Transcoding.
 
 Then merge the PR, and plan 204 from `main`; it must show no changes. Once you are happy, remove `/zpool/migrations/204` on PVE and `/root/jellyfin-state.tar.gz` on 204.
 

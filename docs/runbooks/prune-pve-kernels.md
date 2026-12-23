@@ -74,6 +74,12 @@ Then purge:
 ./run/pve-ssh 'DEBIAN_FRONTEND=noninteractive apt-get purge -y <packages>'
 ```
 
+If something you needed went with it, put it back before rebooting:
+
+```bash
+./run/pve-ssh 'apt-get install -y proxmox-ve proxmox-kernel-<version>-pve-signed proxmox-headers-<version>-pve'
+```
+
 The kernel hooks remove each kernel's initramfs and DKMS module and regenerate the GRUB menu and `76pveconf`.
 
 Then purge the configuration left by kernels removed earlier:
@@ -90,11 +96,15 @@ Then purge the configuration left by kernels removed earlier:
 ./run/pve-ssh 'grep -oE "with Linux [^ '"'"']+-pve" /boot/grub/grub.cfg | sort -u'
 ./run/pve-ssh gpu-drivers-module-check
 ./run/pve-ssh 'apt-get -s autoremove | grep -E "^Remv" || echo nothing to autoremove'
+./run/pve-ssh 'dpkg-query -W -f "\${db:Status-Abbrev} \${Package} \${Version}\n" proxmox-ve proxmox-default-kernel'
+# ii  proxmox-ve ...
+# ii  proxmox-default-kernel ...
 ```
 
 - `/boot`, `/lib/modules`, `dkms status` and the GRUB entries name only the kept kernels, each with the module `installed`.
 - `gpu-drivers-module-check` prints nothing and sends no alert.
 - autoremove has nothing to remove.
+- `proxmox-ve` and `proxmox-default-kernel` are both still installed (`ii`).
 
 Converge PVE (`gh workflow run _pve.yml --ref main`). `gpu_drivers` should report no changes: it only installs headers for kernels of the running series that are still installed.
 
