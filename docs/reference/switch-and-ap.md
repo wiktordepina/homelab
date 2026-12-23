@@ -7,7 +7,7 @@ They are outside IaC because two rarely changed devices do not justify the tooli
 ## Hardware
 
 - **Switch:** TP-Link TL-SG2008P. Eight Gigabit ports; ports 1–4 are PoE-capable. Hostname `switch.home.matagoth.com`, address `192.168.200.50` (DHCP-reserved on OPNsense).
-- **Access point:** model not currently recorded. Hostname `accesspoint.home.matagoth.com`, address `192.168.200.60` (DHCP-reserved on OPNsense). Powered over Ethernet from the switch. Capturing the model is a small piece of outstanding debt; the IP and MAC are visible in the OPNsense DHCP map but the device's own UI is the canonical source for everything else.
+- **Access point:** Ubiquiti UniFi U6-LR (Wi-Fi 6). Hostname `accesspoint.home.matagoth.com`, address `192.168.200.60` (DHCP-reserved on OPNsense). Powered over Ethernet from the switch. The IP and MAC are visible in the OPNsense DHCP map; the device's own UI is the canonical source for everything else.
 
 Both devices' configuration lives only on the device itself. There is no exported configuration under version control.
 
@@ -72,7 +72,7 @@ The access point exposes two SSIDs, mapped to two VLANs:
 - The main SSID: VLAN 10 (CORE).
 - The IoT SSID: VLAN 50 (IOT).
 
-Wireless clients on the main SSID land on the CORE subnet; wireless clients on the IoT SSID land on IOT. The mapping is configured in the AP's UI and depends on the trunk on switch port 1 carrying both VLAN tags. A break in any one of the three places (AP SSID-to-VLAN map, switch port 1 trunk, OPNsense VLAN definition) silently moves wireless clients onto the wrong subnet.
+Wireless clients on the main SSID land on the CORE subnet; wireless clients on the IoT SSID land on IOT. `pi-01` has no switch port: it joins over Wi-Fi on CORE, and is disconnected as of December 2026. The mapping is configured in the AP's UI and depends on the trunk on switch port 1 carrying both VLAN tags. A break in any one of the three places (AP SSID-to-VLAN map, switch port 1 trunk, OPNsense VLAN definition) silently moves wireless clients onto the wrong subnet.
 
 ## Recovery
 
