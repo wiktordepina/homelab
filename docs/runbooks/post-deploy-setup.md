@@ -8,14 +8,14 @@ Each service has its own page:
 
 | Service | Host | Before the first converge | After it |
 |---|---|---|---|
+| [Arr stack](post-deploy/arr-stack.md) | 205 | VPN credentials, usenet accounts | Indexers, download clients, links between the apps |
 | [Home Assistant](post-deploy/home-assistant.md) | 206 | - | Onboarding, trusted proxy, Hue pairing |
+| [LiteLLM](post-deploy/litellm.md) | 207 | Secrets | Provider credentials, models, virtual keys |
 | [Forgejo](post-deploy/forgejo.md) | 216 | - | Organisation, teams, branch protection, CI token |
 | [Claude Code workstation](post-deploy/claude-code-workstation.md) | 218 | `matabot` and `forge-deploy` tokens | Login, repository grants, maitre-d password and tokens |
 | [ariel](post-deploy/ariel.md) | 219 | Repository grant, LiteLLM model and key, Brave key, secrets | Checks |
 | [moebius](post-deploy/moebius.md) (parked) | 220 | Dataset, repository grant, release pin, secrets | Checks, plugin settings |
 | [NetAlertX](post-deploy/netalertx.md) | 213 | - | Scan settings, DHCP reservations, notifications |
-
-Not covered yet: the media apps on 205 and 207's LiteLLM also need setup through their own UIs, and have no page here.
 
 ## What belongs here
 
