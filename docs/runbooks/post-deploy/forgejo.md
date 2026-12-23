@@ -51,7 +51,7 @@ curl -X POST \
 # note the team id in the response
 ```
 
-Code and pulls are what `forge-ci` uses: it opens pull requests. Releases are left out because nothing needs them, not because leaving them out is a control. Code write on a repository with Actions enabled already includes Releases: a pushed branch can carry a workflow, and the automatic job token can create a Release (section 2). In `fin_hub`, where the Release rather than the tag is what deploys, that means **anyone with code write can create a Release for an existing tag**, including one `release-publish.yml` refused. The control for that is on the deploying side, which must verify the tag signature itself rather than trust that a Release exists. Until it does, code write on `fin_hub` is deploy access, and is granted accordingly.
+Code and pulls are what `forge-ci` uses: it opens pull requests. Releases are left out because nothing needs them, not because leaving them out is a control. Code write on a repository with Actions enabled already includes Releases: a pushed branch can carry a workflow, and the automatic job token can create a Release (section 2). Where a Release is what deploys, code write is therefore deploy access, and is granted accordingly.
 
 What keeping `ci` to named repositories buys is containment: the token is readable by every workflow on a repository that holds it, and a leaked copy reaches the repositories in this team and no others.
 
@@ -83,10 +83,10 @@ Then list what is left. It should be exactly the repositories that hold `FORGE_C
 ```bash
 curl -s -H "Authorization: token <matagoth-token>" \
   https://forge.homelab.matagoth.com/api/v1/teams/<ci-team-id>/repos | jq -r '.[].full_name'
-# matagoth-zaibatsu/fin_hub
+# matagoth-zaibatsu/<repo>
 ```
 
-**Add `forge-ci` to it, and the repositories that use its token** — today only `fin_hub` — using the team id returned above:
+**Add `forge-ci` to it, and the repositories that use its token**, using the team id returned above:
 
 ```bash
 curl -X PUT \
@@ -95,7 +95,7 @@ curl -X PUT \
 
 curl -X PUT \
   -H "Authorization: token <matagoth-token>" \
-  https://forge.homelab.matagoth.com/api/v1/teams/<team-id>/repos/matagoth-zaibatsu/fin_hub
+  https://forge.homelab.matagoth.com/api/v1/teams/<team-id>/repos/matagoth-zaibatsu/<repo>
 ```
 
 A repository that starts using `FORGE_CI_TOKEN` needs both: the secret on the repository (section 2) and the repository in this team. Either alone fails with a `403`/`404` from the pull-request call.
@@ -144,8 +144,8 @@ curl -X PUT \
 Before granting one, check three things, because write access on a repository with Actions enabled reaches further than the repository:
 
 - **Whether `main` is protected.** It must be before the grant lands, not after: see *Protect `main`* below. Without the merge allowlist, the bot can merge its own pull request.
-- **Its Actions secrets.** A branch the bot pushes can add a workflow that prints any secret the repository receives. The repository must hold no secret the bot should not have. Today that rules out `fin_hub`, which holds `FORGE_CI_TOKEN` (section 2).
-- **Whether a Release deploys it.** The `agents` team has no releases unit, but that does not keep the bot from Releases: a branch it pushes can carry a workflow, and the automatic job token can create one. So a repository whose Releases deploy something must not be granted until the deploying side verifies the tag signature itself. Today that also rules out `fin_hub`.
+- **Its Actions secrets.** A branch the bot pushes can add a workflow that prints any secret the repository receives. The repository must hold no secret the bot should not have. That rules out any repository holding `FORGE_CI_TOKEN` (section 2).
+- **Whether a Release deploys it.** The `agents` team has no releases unit, but that does not keep the bot from Releases: a branch it pushes can carry a workflow, and the automatic job token can create one. So a repository whose Releases deploy something must not be granted until the deploying side verifies the tag signature itself.
 
 `matabot` has no repository of its own and cannot create one; see [Creation limits](../../../ansible/roles/forgejo/README.md#creation-limits).
 
@@ -290,10 +290,10 @@ su - git -c '/usr/local/bin/forgejo --config /etc/forgejo/app.ini \
 
 `write:repository` covers pulls, contents and releases, and nothing else — the token cannot read `/api/v1/user`, which is expected rather than a symptom. Add `read:user` only if something turns out to need it.
 
-**Install it as a secret on each repository that uses it, and on no other.** Forgejo has no instance-level Actions secret; the admin panel offers global *variables* only, and the API exposes secrets at repository, organisation and user level. Today only `fin_hub` uses the token (`release-prep.yml` opens the release pull request with it):
+**Install it as a secret on each repository that uses it, and on no other.** Forgejo has no instance-level Actions secret; the admin panel offers global *variables* only, and the API exposes secrets at repository, organisation and user level. Set it in the repository's settings:
 
 ```
-https://forge.homelab.matagoth.com/matagoth-zaibatsu/fin_hub/settings/actions/secrets
+https://forge.homelab.matagoth.com/matagoth-zaibatsu/<repo>/settings/actions/secrets
 ```
 
 Add a secret named `FORGE_CI_TOKEN` with the minted value. The equivalent call, signed in as `matagoth`, is:
@@ -303,7 +303,7 @@ curl -X PUT \
   -H "Authorization: token <matagoth-token>" \
   -H 'Content-Type: application/json' \
   -d '{"data":"<forge-ci-token>"}' \
-  https://forge.homelab.matagoth.com/api/v1/repos/matagoth-zaibatsu/fin_hub/actions/secrets/FORGE_CI_TOKEN
+  https://forge.homelab.matagoth.com/api/v1/repos/matagoth-zaibatsu/<repo>/actions/secrets/FORGE_CI_TOKEN
 ```
 
 The value is write-only afterwards. If it is ever lost, mint a new one and overwrite the secret rather than hunting for the old one — nothing else stores a copy, deliberately. A second repository that needs it gets its own copy of the same value, set the same way.
