@@ -13,7 +13,7 @@ An external-host file has up to four top-level sections:
 - A **configuration** section, consumed by Ansible, declaring the roles to apply against the host.
 - An optional **notes** section, free-form prose for anything that would be useful to a future reader.
 
-The top-level keys are `identity:`, `manually_provisioned:`, `ansible:`, and `notes:`. A file with only the identity section is well-formed but rarely useful — the host is named but no configuration is applied to it.
+The top-level keys are `identity:`, `manually_provisioned:`, `ansible:`, and `notes:`. `identity:` and `ansible:` are required: the playbook renderer, and therefore lint, fails without them.
 
 ```yaml
 identity:
@@ -37,12 +37,12 @@ notes: |                                  # for the reader
 
 ## Identity fields
 
-The identity section names the host on the network. The required fields express the hostname (used as the file name, the inventory key, and the short DNS record), the FQDN on the internal discovery zone, the target IP address, and the SSH user the runner uses.
+The identity section names the host on the network. The required fields express the hostname (which matches the file name and the short DNS record), the FQDN on the internal discovery zone, the target IP address, and the SSH user the runner uses. Tooling reads only `ip` and `ssh_user`; the hostname and FQDN are for the reader, and the DNS record is declared separately in Terraform.
 
 Two conventions are worth knowing:
 
 - The hostname has no implicit address, unlike an LXC where the address is derived from the VMID. The address is whatever the operator configured by hand when bringing the machine up; the repository records it.
-- The SSH user is typically `root` for headless single-purpose machines like a Raspberry Pi running one or two daemons. A non-root user with `sudo` is also acceptable and pushes the same role library through unchanged, provided the role's tasks declare `become: true` where they need privilege.
+- The SSH user is typically `root` for headless single-purpose machines like a Raspberry Pi running one or two daemons. A non-root user does not work today: the shared roles, `base` included, assume root and do not declare `become`.
 
 ## Manually-provisioned section
 

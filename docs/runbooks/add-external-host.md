@@ -10,8 +10,15 @@ Unlike an LXC, the repository does not bring an external host into existence. Th
 
 1. **Install an operating system.** Anything Ansible-friendly is fine; the codeowner's habit on Raspberry Pi hardware is Raspberry Pi OS Lite (64-bit).
 2. **Configure the network** so that the machine has a stable address and is reachable from the runner. Static IP at the host or DHCP reservation at the router are both acceptable; the address you settle on is what goes into the YAML.
-3. **Authorise the runner's SSH key.** The runner connects as the SSH user named in the YAML (typically `root` for single-purpose machines). Add the runner's public key to that user's `~/.ssh/authorized_keys` so password-less SSH works from the runner.
-4. **Confirm reachability.** From the runner, `ssh <ssh_user>@<ip>` should succeed without a password and drop you at a shell on the host.
+3. **Authorise the runner's SSH key.** The runner connects as the SSH user named in the YAML (typically `root` for single-purpose machines). Add the runner's public key, `config/worker_id_rsa.pub`, to that user's `~/.ssh/authorized_keys` so password-less SSH works from the runner.
+4. **Confirm reachability.** The key belongs to the `runner` user on 600, so test as that user. It should print the hostname without asking for a password:
+
+   ```bash
+   ./run/host-ssh 600 'runuser -u runner -- ssh -o BatchMode=yes <ssh_user>@<ip> hostname'
+   # <hostname>
+   ```
+
+   If 600 itself refuses you, push the laptop's key to it once with `./run/host-key-push 600`.
 
 When all four are true, the host is ready to be declared.
 
@@ -58,7 +65,7 @@ Each operation is independently re-runnable. There is no provisioning operation 
 
 ## Worked example: a new external host
 
-Adding `pi-01`, a Raspberry Pi 4B at `10.10.50.10`, with no role beyond the common `base` for now. (A subsequent change adds the service-specific role; this example covers only the onboarding lockstep.)
+Adding `pi-01`, a Raspberry Pi 4B at `10.10.50.10`, with no role beyond the common `base` for now.
 
 ### 1. Host declaration
 
@@ -84,7 +91,7 @@ ansible:
 notes: |
   Raspberry Pi 4B (8GB RAM). General-purpose external host.
   Lives outside the Proxmox host because some intended workloads
-  (e.g. Bluetooth, GPIO sensors) need hardware the hypervisor does
+  (GPIO sensors and actuators) need hardware the hypervisor does
   not have.
 ```
 
@@ -120,7 +127,9 @@ gh workflow run _external_host.yml --ref main -f hostname=pi-01
 dig @10.20.1.201 pi-01.home.matagoth.com
 
 # Host has converged: base role applied
-ssh root@pi-01.home.matagoth.com hostnamectl
+ssh root@pi-01.home.matagoth.com 'cat /etc/systemd/journald.conf.d/size.conf'
+# [Journal]
+# SystemMaxUse=200M
 ```
 
 ## Subnet note

@@ -8,6 +8,8 @@ A `10.20.0.0/16` network is available, with a gateway and an upstream resolver, 
 
 Containers attach to the homelab subnet via a Proxmox bridge. The bridge configuration is part of the host's hypervisor setup and not managed here.
 
+The router also carries separate networks for personal devices, IoT and management. Guests live on the homelab subnet; the few that need to see the others get extra interfaces. The layout is recorded in [reference/switch-and-ap](../reference/switch-and-ap.md).
+
 ## VMID is identity
 
 The most important convention is that the guest's ID is the service's identity. Containers and VMs share one VMID space, and the rule is the same for both. The same number determines:
@@ -62,4 +64,4 @@ Traffic to a service can arrive through three paths, described in detail in [dom
 - **LAN-side reverse proxy**, terminating TLS for browsers on the LAN that prefer named, encrypted endpoints.
 - **Public Cloudflare Tunnel**, for the small set of services that are intentionally exposed to the internet.
 
-Outbound traffic from containers goes through the upstream router and is not shaped or filtered by this repository.
+Outbound traffic from most guests goes through the upstream router and is not filtered by this repository. Guests that run code nobody reviewed, or that read untrusted content, are the exception: the CI runners and the agent hosts can reach the outside only through a local proxy that decides by name, with a firewall that drops anything trying to go round it.
