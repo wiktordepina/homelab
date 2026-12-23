@@ -41,18 +41,18 @@ config:
         NAME                                             STATE     READ WRITE CKSUM
         zpool                                            DEGRADED     0     0     0
           raidz1-0                                       DEGRADED     0     0     0
-            ata-ST8000DM004-2U9188_ZR14PAGA              ONLINE       0     0     0
-            ata-ST8000DM004-2U9188_ZR14Q21Y              ONLINE       0     0     0
-            ata-ST8000DM004-2U9188_ZR14QGQY              ONLINE       0     0     0
-            ata-ST8000DM004-2U9188_ZR14QGVB              ONLINE       0     0     0
-            ata-ST8000DM004-2U9188_ZR14QGVX              ONLINE       0     0     0
-            ata-ST8000DM004-2U9188_ZR14QKCH              FAULTED      7 1.05K     0  too many errors
-            ata-ST8000DM004-2U9188_ZR14QKVL              ONLINE       0     0     0
+            ata-ST8000DM004-2U9188_xxxxxAGA              ONLINE       0     0     0
+            ata-ST8000DM004-2U9188_xxxxx21Y              ONLINE       0     0     0
+            ata-ST8000DM004-2U9188_xxxxxGQY              ONLINE       0     0     0
+            ata-ST8000DM004-2U9188_xxxxxGVB              ONLINE       0     0     0
+            ata-ST8000DM004-2U9188_xxxxxGVX              ONLINE       0     0     0
+            ata-ST8000DM004-2U9188_xxxxxKCH              FAULTED      7 1.05K     0  too many errors
+            ata-ST8000DM004-2U9188_xxxxxKVL              ONLINE       0     0     0
         logs
-          ata-Samsung_SSD_870_EVO_250GB_S6PENM0TC05386X  ONLINE       0     0     0
+          ata-Samsung_SSD_870_EVO_250GB_xxxxxxxxxxxx86X  ONLINE       0     0     0
 ```
 
-Note the failing disk's identifier (the part starting `ata-...`). That string — not `/dev/sdX` — is what the commands below use. Its last part is the disk's serial number.
+Note the failing disk's identifier (the part starting `ata-...`). That string — not `/dev/sdX` — is what the commands below use. Its last part is the disk's serial number, masked to its last three characters in the examples here.
 
 Note its numeric pool-side ID (GUID) as well. The disk may lose its name in the pool once it is out, but the GUID stays valid:
 
@@ -87,7 +87,7 @@ ls -l /dev/disk/by-id/ | grep -i <new-disk-serial>
 Example output for a replacement drive:
 
 ```
-lrwxrwxrwx 1 root root  9 May 26 13:02 ata-ST8000DM004-2U9188_ZR165ZXT -> ../../sdd
+lrwxrwxrwx 1 root root  9 May 26 13:02 ata-ST8000DM004-2U9188_xxxxxZXT -> ../../sdd
 ```
 
 6. Verify the new drive's SMART health *before* committing it to the pool. A disk that arrived sick should go back to the supplier rather than into the array:
@@ -103,7 +103,7 @@ After insertion but before the replace command, the pool status shows the origin
         zpool                                            DEGRADED     0     0     0
           raidz1-0                                       DEGRADED     0     0     0
             ...
-            15001682754067572671                         UNAVAIL      0     0     0  was /dev/disk/by-id/ata-ST8000DM004-2U9188_ZR14QKCH-part1
+            15001682754067572671                         UNAVAIL      0     0     0  was /dev/disk/by-id/ata-ST8000DM004-2U9188_xxxxxKCH-part1
             ...
 ```
 
@@ -145,8 +145,8 @@ config:
           raidz1-0                                       DEGRADED     0     0     0
             ...
             replacing-5                                  DEGRADED     0     0     0
-              15001682754067572671                       UNAVAIL      0     0     0  was /dev/disk/by-id/ata-ST8000DM004-2U9188_ZR14QKCH-part1
-              ata-ST8000DM004-2U9188_ZR165ZXT            ONLINE       0     0     0  (resilvering)
+              15001682754067572671                       UNAVAIL      0     0     0  was /dev/disk/by-id/ata-ST8000DM004-2U9188_xxxxxKCH-part1
+              ata-ST8000DM004-2U9188_xxxxxZXT            ONLINE       0     0     0  (resilvering)
             ...
 ```
 
