@@ -6,9 +6,9 @@ This document explains the contract and the reasons for it.
 
 ## Where they live
 
-Secrets live in one directory on the Proxmox host, structured as a small set of shell scripts that export environment variables when sourced. Each script holds one logical credential or a tightly grouped set of related credentials.
+Secrets live in one directory on the Proxmox host, structured as a small set of shell scripts that export environment variables when sourced. Each script holds one logical credential or a tightly grouped set of related credentials. The runner's SSH key is kept in the same directory.
 
-Terraform state lives in a second directory on the same host, with one state file per logical scope (per container for the per-LXC plans, plus a state file for the DNS plan). Splitting state by scope means an operation on one container cannot lock or corrupt the state of another.
+Terraform state lives in a second directory on the same host, with one state file per logical scope (per container or VM, plus a state file for the DNS plan). Splitting state by scope means an operation on one container cannot lock or corrupt the state of another.
 
 Both directories are mounted into the runner, and from there into the toolbox container. Scripts source the secrets directory and operate against the state directory as if they were local. The paths differ between the host and the runner, which is easy to trip over; the [runner toolbox reference](../reference/runner-toolbox.md#what-the-runtime-expects) has both.
 
@@ -40,7 +40,7 @@ The cost is a slower local feedback loop: you merge and dispatch an apply, rathe
 
 A new secret joins the others on the host, one script per logical credential. The role or plan that needs it reads it from the environment, and the role asserts that it is present, so a missing value stops the converge. What the secret is for, where it comes from and how it is rotated is written down with the role. The steps are in the [add-service runbook](../runbooks/add-service.md#adding-a-secret).
 
-The runner sources every script before invoking the toolbox, so a newly added secret is immediately available to subsequent runs. Applying a role copies the secrets it needs into the guest, so a rotated secret takes effect only once that guest is converged.
+Each operation sources every `*.sh` file in the store when it starts, so a newly added secret is immediately available to subsequent runs. Applying a role copies the secrets it needs into the guest, so a rotated secret takes effect only once that guest is converged.
 
 There is no central registry, no vault server, and no envelope encryption, just shell scripts on a hardened host. The codeowner considers this appropriate at this scale and would reconsider at a larger one.
 
@@ -56,6 +56,6 @@ Terraform state is the source of truth for "what infrastructure exists according
 
 State is therefore treated as precious. It lives on persistent storage, on a pool with redundancy, on the same host that runs the runner.
 
-Both the state and the secrets are snapshotted on the host, each on the schedule that suits how it changes. Secrets change rarely and every change matters, so they are snapshotted whenever they change, keeping the last few versions however old. State changes on every apply, so it is snapshotted once a day, keeping the last few days. That recovers from a bad apply, a corrupted state file or a mistaken deletion. It does not recover from losing the pool: there is no off-host backup today. The codeowner accepts that gap and considers it a reasonable thing to fix when the cost of doing so falls below the cost of a state-loss incident.
+Both the state and the secrets are snapshotted on the host, each on the schedule that suits how it changes. Secrets change rarely and every change matters, so they are snapshotted whenever they change, keeping the last few versions however old. State changes on every apply, so it is snapshotted once a day, keeping the last few days. That recovers from a bad apply, a corrupted state file or a mistaken deletion; the [zfs_snapshots role](../../ansible/roles/zfs_snapshots/README.md) covers restoring a single file. It does not recover from losing the pool: there is no off-host backup today. The codeowner accepts that gap and considers it a reasonable thing to fix when the cost of doing so falls below the cost of a state-loss incident.
 
 If state and reality drift — for example, after a manual change made on the Proxmox host outside of IaC — Terraform will detect the drift on the next plan. Reconciling it is a normal operation; details are in the troubleshooting runbook.
