@@ -1,0 +1,51 @@
+---
+- name: Create the inventory dataset
+  community.general.zfs:
+    name: "{{ homelab_inventory_dataset }}"
+    state: present
+
+# Unprivileged containers read the snapshots through a bind mount, where host
+# root's files are only reachable through the "other" permission bits.
+- name: Make the inventory directory world-readable
+  ansible.builtin.file:
+    path: "/{{ homelab_inventory_dataset }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Create the probe directory
+  ansible.builtin.file:
+    path: /usr/local/lib/homelab-inventory
+    state: directory
+    mode: '0755'
+
+- name: Install the guest probe
+  ansible.builtin.copy:
+    src: probe.py
+    dest: /usr/local/lib/homelab-inventory/probe.py
+    mode: '0644'
+
+- name: Install the collector
+  ansible.builtin.copy:
+    src: homelab_inventory.py
+    dest: /usr/local/sbin/homelab-inventory
+    mode: '0755'
+
+- name: Install homelab-inventory units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: '0644'
+  loop:
+    - homelab-inventory.service
+    - homelab-inventory.timer
+
+# Only the timer is started. Running the inventory here would let one broken
+# guest fail the whole PVE converge.
+- name: Enable homelab-inventory timer
+  ansible.builtin.systemd_service:
+    name: homelab-inventory.timer
+    daemon_reload: true
+    state: started
+    enabled: true

@@ -18,4 +18,6 @@
         host_alerts_units:
           - nvidia-device-nodes.service
           - nvidia-persistenced.service
+          - homelab-inventory.service
+    - homelab_inventory
     - gpu_drivers

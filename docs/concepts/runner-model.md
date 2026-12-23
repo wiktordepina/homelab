@@ -21,6 +21,8 @@ There is one exception to that rule, and it is the runner itself. An apply runne
 
 The exception is kept narrow on purpose. The bootstrap carries no secrets and no state: those stay on the host and reach a runner only through its mounts, exactly as before. The only credential passing through the developer machine is the one-time registration token GitHub issues to a human. There is still one definition of what a runner *is*. The bootstrap applies the same configuration code everything else uses; it contributes only the steps no runner can do for itself. And because an apply runner holds nothing of its own, rebuilding one is cheap, which in turn keeps the bootstrap exercised rather than left to rot until the day it is needed.
 
+The hypervisor also looks inside every guest once a day, apply runners included, to record what is installed. That does not weaken the rule. The runner deploys the collector like any other change, and the collector runs one fixed probe that only reads.
+
 The distinction from CI runners is deliberate as well. They hold no credentials, so provisioning them from a job risks nothing, and they go through the ordinary path like any other container.
 
 ## The toolbox image
