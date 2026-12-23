@@ -8,7 +8,7 @@ This document describes the lifecycle abstractly. The concrete walkthrough for a
 
 Adding a service touches several artefacts in different layers of the repository. Skipping any of them produces a half-deployed service that may appear to work in isolation but breaks the codeowner's mental model and the system's invariants.
 
-The recurring failure mode is: a container is provisioned and configured, you can reach it by IP, and so the work *feels* complete — but the service has no DNS name, no proxy entry, no monitoring, and is not in the CI matrix. The next time someone (in practice, the codeowner months later) touches the homelab, they find inconsistent state and have to reconstruct the missing pieces.
+The recurring failure mode is: a container is provisioned and configured, you can reach it by IP, and so the work *feels* complete, but the service has no DNS name, no proxy entry, no monitoring, and is not in the CI matrix. The next time someone (in practice, the codeowner months later) touches the homelab, they find inconsistent state and have to reconstruct the missing pieces.
 
 The mitigation is a checklist that names every layer. The checklist is the runbook; the principle is that adding a service is *not* one change, it is several coordinated changes, and they belong in one commit.
 
@@ -31,10 +31,10 @@ A new service typically requires changes across the following layers. Each is de
 
 Roles execute in the order they are listed in the container's YAML. A convention has emerged for application containers:
 
-1. **Base setup** — system packages, time, hardening primitives common to every container.
+1. **Base setup**: system packages, time, hardening primitives common to every container.
 2. **Container runtime**, if the service is a docker stack rather than a native install.
 3. **Hardware drivers**, if the service needs them (typically GPU).
-4. **Service-specific role(s)** — the actual purpose of the container.
+4. **Service-specific role(s)**: the actual purpose of the container.
 
 The order matters: base sets up apt and timezone, the runtime depends on base, drivers may depend on the runtime (for the container toolkit), and the service depends on whatever it depends on. Inverting the order produces failures that look like role bugs but are ordering bugs.
 

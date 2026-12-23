@@ -2,9 +2,9 @@
 
 The LAN-side reverse proxy (LXC 110, `nginx`) terminates TLS for `*.homelab.matagoth.com` using a wildcard certificate. The certificate is issued by Let's Encrypt over a DNS-01 challenge against Cloudflare, and renewed automatically by certbot running on the proxy container.
 
-This runbook covers what to do when **automatic renewal stops working** — either silently, when the certificate is approaching expiry without having been renewed, or noisily, when a renewal attempt has produced an error. It also includes the exact commands for first-time issuance, in case the certificate is ever destroyed and needs to be re-created from scratch. Routine operation needs no manual intervention.
+This runbook covers what to do when **automatic renewal stops working**, either silently, when the certificate is approaching expiry without having been renewed, or noisily, when a renewal attempt has produced an error. It also includes the exact commands for first-time issuance, in case the certificate is ever destroyed and needs to be re-created from scratch. Routine operation needs no manual intervention.
 
-For the design context — which zone this certificate covers, why TLS terminates only at the proxy, the relationship to the public zone — see [concepts/domains-and-tls](../concepts/domains-and-tls.md).
+For the design context (which zone this certificate covers, why TLS terminates only at the proxy, the relationship to the public zone), see [concepts/domains-and-tls](../concepts/domains-and-tls.md).
 
 ## Pre-conditions
 
@@ -37,7 +37,7 @@ openssl x509 -enddate -noout -in /etc/letsencrypt/live/matagoth.com/cert.pem
 systemctl list-timers | grep certbot
 ```
 
-**Renewal is failing repeatedly.** Certbot logs the failures. Inspect the recent certbot logs on LXC 110 for the error class — DNS propagation timeout, rate limit, credential rejection, account problem — and address that specific cause.
+**Renewal is failing repeatedly.** Certbot logs the failures. Inspect the recent certbot logs on LXC 110 for the error class (DNS propagation timeout, rate limit, credential rejection, account problem) and address that specific cause.
 
 ```bash
 journalctl -u certbot-renew.service -n 200
@@ -71,10 +71,10 @@ dig +short TXT _acme-challenge.homelab.matagoth.com @1.1.1.1
 
 ### Credential rejection
 
-If certbot cannot create the challenge record, the Cloudflare token is wrong, expired, or insufficiently scoped. Generate a fresh token in the Cloudflare dashboard (**My Profile → API Tokens → Create Token**, "Edit zone DNS" template) with the right scope:
+If certbot cannot create the challenge record, the Cloudflare token is wrong, expired, or insufficiently scoped. Generate a fresh token in the Cloudflare dashboard (**My Profile -> API Tokens -> Create Token**, "Edit zone DNS" template) with the right scope:
 
-- **Zone → Zone → Read**
-- **Zone → DNS → Edit**
+- **Zone -> Zone -> Read**
+- **Zone -> DNS -> Edit**
 
 Limit the token to the public zone (`matagoth.com`).
 
@@ -90,7 +90,7 @@ Set restrictive permissions when creating it by hand:
 chmod 600 /opt/certbot/cloudflare.ini
 ```
 
-Converge 110 to push the credential file into the container (`gh workflow run _lxc.yml --ref main -f vmid="110 - nginx" -f tf_action=apply`), then re-run renewal. Insufficient scope is a recurring trap: a token with only `Zone → Zone → Read` cannot create the challenge record and produces a credential error indistinguishable from a wrong token.
+Converge 110 to push the credential file into the container (`gh workflow run _lxc.yml --ref main -f vmid="110 - nginx" -f tf_action=apply`), then re-run renewal. Insufficient scope is a recurring trap: a token with only `Zone -> Zone -> Read` cannot create the challenge record and produces a credential error indistinguishable from a wrong token.
 
 ### Rate limit
 
@@ -102,11 +102,11 @@ Let's Encrypt enforces both per-domain and per-account rate limits. If a recent 
 
 ### Disabled or removed timer
 
-If automation has been turned off — sometimes inadvertently, sometimes by a previous troubleshooting session — re-running `ansible_lxc 110` re-installs the renewal timer. Manual edits inside the container drift away the next time configuration runs anyway, so this is usually the right fix.
+If automation has been turned off (sometimes inadvertently, sometimes by a previous troubleshooting session), re-running `ansible_lxc 110` re-installs the renewal timer. Manual edits inside the container drift away the next time configuration runs anyway, so this is usually the right fix.
 
 ## Triggering a renewal manually
 
-When automation is healthy but a renewal needs to happen *now* — for example, immediately after rotating the Cloudflare token, to confirm everything works — invoke certbot directly on LXC 110:
+When automation is healthy but a renewal needs to happen *now* (for example, immediately after rotating the Cloudflare token, to confirm everything works), invoke certbot directly on LXC 110:
 
 ```bash
 # Proves the token and the DNS challenge; changes nothing

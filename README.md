@@ -45,10 +45,10 @@ So the ID ranges double as a map.
 
 | Range | What lives there | For example |
 |---|---|---|
-| `100–199` | Infrastructure everything else leans on | Pi-hole, the reverse proxy |
-| `200–499` | Applications, the reason the box exists | Jellyfin, Home Assistant, Forgejo, Prometheus, n8n |
-| `500–599` | CI runners for other repositories, holding no credentials | Forgejo Actions runners |
-| `600–699` | Apply runners, the only place secrets and state exist | The runner that applies this repo |
+| `100-199` | Infrastructure everything else leans on | Pi-hole, the reverse proxy |
+| `200-499` | Applications, the reason the box exists | Jellyfin, Home Assistant, Forgejo, Prometheus, n8n |
+| `500-599` | CI runners for other repositories, holding no credentials | Forgejo Actions runners |
+| `600-699` | Apply runners, the only place secrets and state exist | The runner that applies this repo |
 
 Most guests are LXC containers. A few are full VMs where a container won't do, and one
 external host, a Raspberry Pi, sits outside Proxmox entirely, configured through a thinner path.
