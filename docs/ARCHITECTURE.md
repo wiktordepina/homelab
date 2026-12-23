@@ -10,7 +10,7 @@ The homelab is owned and operated by the codeowner (@wiktordepina). Decisions an
 
 ## What this is
 
-A single Proxmox VE host running a collection of LXC containers and a few VMs, broadly one per service, plus an external host for hardware the server lacks. All of it is declared and reconciled by Terraform and Ansible. The repository is the source of truth for everything that lives on the Proxmox host; nothing of significance is configured by hand on the host itself.
+A single Proxmox VE host running a collection of LXC containers and a few VMs, broadly one per service, plus an external host for hardware the server lacks. All of it is declared and reconciled by Terraform and Ansible. The repository is the source of truth for everything that lives on the Proxmox host; what the host itself needs by hand is listed under [assumed inputs](#assumed-inputs).
 
 The system is small enough to fit in one head, and the documentation is deliberately kept at that scale. Where a decision is non-obvious, the rationale lives next to the description.
 
@@ -42,7 +42,7 @@ Some boundaries are load-bearing. They explain why parts of the system look the 
 
 **Host vs. container.** The Proxmox host is treated as a hypervisor, not as a service host. Services run in LXC containers or VMs, never directly on the host. The host has its own narrow Ansible target for hypervisor-level concerns; everything else stays in the guests.
 
-**Runner vs. laptop.** The full execution path — Terraform applies, Ansible runs, secret access, state mutation — only exists on the runner. A developer laptop can lint and reason about the code, but it cannot apply changes. This is a deliberate choice by the codeowner and is discussed in [concepts/runner-model](concepts/runner-model.md) and [concepts/secrets-and-state](concepts/secrets-and-state.md).
+**Runner vs. laptop.** The full execution path — Terraform applies, Ansible runs, secret access, state mutation — only exists on the runner. A developer laptop can lint and reason about the code, but it cannot apply changes, with one exception: the bootstrap that creates and converges the apply runner itself. This is a deliberate choice by the codeowner and is discussed in [concepts/runner-model](concepts/runner-model.md) and [concepts/secrets-and-state](concepts/secrets-and-state.md).
 
 **IaC vs. manually configured.** Almost everything is declared in this repository. The notable exception is the public-exposure layer (Cloudflare Tunnel routes), which is currently configured by hand in the Cloudflare dashboard. The codeowner acknowledges this as technical debt rather than a permanent design choice; see [concepts/domains-and-tls](concepts/domains-and-tls.md).
 
@@ -54,8 +54,10 @@ This repository describes a steady state. It does not bootstrap from a bare envi
 - A Proxmox VE host with ZFS-backed storage, reachable on the management network, with persistent directories prepared for secrets (including the shared apply-runner SSH key) and Terraform state.
 - A developer machine that can reach the Proxmox host over SSH. The apply runner is not assumed: the bootstrap creates it from the repository, and a GitHub registration token is the one input it asks for (see [runbooks/create-runner](runbooks/create-runner.md)).
 - A Cloudflare account and tunnel credential, with any public routes configured manually.
+- A cloud-init template for VMs to clone, built once on the host (see [runbooks/build-vm-template](runbooks/build-vm-template.md)).
+- For an external host: its operating system, address and the runner's SSH key (see [runbooks/add-external-host](runbooks/add-external-host.md)).
 
-Establishing those inputs is out of scope for this documentation set and will be addressed separately.
+Establishing those inputs is mostly out of scope for this documentation set; where a runbook exists, it is linked above.
 
 ## The control planes
 

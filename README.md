@@ -31,7 +31,7 @@ setup, written down honestly.
 |---|---|
 | **Hypervisor** | Supermicro H11SSL-C with an AMD EPYC 7551P (32 cores, 64 threads) and 256 GB of RAM, running Proxmox VE |
 | **Storage** | `zpool`: seven 8 TB drives in RAID-Z1 with an SSD log device. Proxmox itself boots from a 1 TB NVMe |
-| **GPU** | NVIDIA Quadro P2000, shared into containers for media transcoding |
+| **GPU** | NVIDIA Quadro P2000, passed through to the Jellyfin container for media transcoding |
 | **Router** | Protectli Vault V1410 running OPNsense, terminating the VLANs |
 | **Switch** | TP-Link TL-SG2008P, PoE for the access point |
 | **Out on the edge** | A Raspberry Pi 4B, for work that needs hardware the server can't offer |
@@ -50,8 +50,8 @@ So the ID ranges double as a map.
 | `500–599` | CI runners for other repositories, holding no credentials | Forgejo Actions runners |
 | `600–699` | Apply runners, the only place secrets and state exist | The runner that applies this repo |
 
-Most guests are LXC containers. A few are full VMs where a container won't do, and a
-handful of external hosts sit outside Proxmox entirely, configured through a thinner path.
+Most guests are LXC containers. A few are full VMs where a container won't do, and one
+external host, a Raspberry Pi, sits outside Proxmox entirely, configured through a thinner path.
 
 ## Three ways in
 
@@ -70,7 +70,8 @@ flowchart LR
 
 The proxied names come from one file, `config/services.yaml`, which also feeds the DNS records
 and the index dashboard, so a service can't end up in one and missing from the others. Public
-exposure is opt-in and rare, and it's the one route table still set by hand.
+exposure is opt-in and rare, and it's the one route table still set by hand. Home Assistant is the
+exception: its remote access goes through Nabu Casa, set up in its own UI.
 
 ## The life of a change
 
@@ -97,7 +98,7 @@ walks through every one.
 
 ## The five pillars
 
-They don't change, and every other decision hangs off them.
+These are the fundamental principles. They don't change, and every other decision hangs off them.
 
 1. **VMID is identity.** Knowing the number tells you everything else, without looking anything up.
    Break the mapping and DNS, monitoring and SSH all quietly point at the wrong thing.
