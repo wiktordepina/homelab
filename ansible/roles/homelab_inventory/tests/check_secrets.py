@@ -40,7 +40,15 @@ def store_values(folder):
                 if '-----' not in line:
                     yield f'{path.name} line {number}', line.strip()
             continue
-        for name, raw in re.findall(r'(?m)^\s*(?:export\s+)?(\w+)=(.*)$', text):
+        for number, line in enumerate(text.splitlines(), 1):
+            line = line.strip()
+            if not line or line.startswith('#'):
+                continue
+            match = re.fullmatch(r'(?:export\s+)?([\w.-]+)\s*[=:]\s*(.*)', line)
+            if not match:
+                yield f'{path.name} line {number}', line
+                continue
+            name, raw = match.groups()
             try:
                 value = ''.join(shlex.split(raw, comments=True))
             except ValueError:

@@ -47,6 +47,32 @@ class Sections(unittest.TestCase):
         self.assertIsNone(result['containers'])
 
 
+class Containers(unittest.TestCase):
+    def collect(self, still_running):
+        listings = iter(['aaa\nbbb\n', 'aaa\nbbb\n' if still_running else 'aaa\n'])
+
+        def run(command):
+            if command[1] == 'ps':
+                return next(listings)
+            if command[1] == 'inspect':
+                return '{"name": "/%s", "image": "i", "image_id": "%s", "version": ""}' % (
+                    command[-1], command[-1])
+            if command[-1] == 'bbb':
+                raise probe.ProbeError('docker exited 1')
+            return 'null'
+
+        with mock.patch.object(probe, 'require'), mock.patch.object(probe, 'run', side_effect=run):
+            return probe.section_containers()
+
+    def test_container_whose_image_vanished_with_it_is_skipped(self):
+        containers = self.collect(still_running=False)
+        self.assertEqual([(c['name'], c['digests']) for c in containers], [('aaa', [])])
+
+    def test_failure_on_a_running_container_is_an_error(self):
+        with self.assertRaises(probe.ProbeError):
+            self.collect(still_running=True)
+
+
 class Packages(unittest.TestCase):
     def parse(self, output):
         with mock.patch.object(probe, 'run', return_value=output):
@@ -119,7 +145,7 @@ class Facts(unittest.TestCase):
             ('http2 off;', False, False),
         ):
             with self.subTest(config=config):
-                self.assertEqual(probe.nginx_facts(config), {'nginx.http2': http2, 'nginx.http3': http3})
+                self.assertEqual(probe.nginx_facts(config), {'http2': http2, 'http3': http3})
 
     def test_sshd(self):
         def facts(root, password, interactive='no'):
@@ -134,7 +160,20 @@ class Facts(unittest.TestCase):
 
     def test_absent_service_is_null(self):
         with mock.patch.object(probe, 'require', side_effect=probe.NotInstalled):
-            self.assertEqual(set(probe.section_facts().values()), {None})
+            result = probe.probe({'nginx': probe.section_nginx, 'sshd': probe.section_sshd})
+        self.assertEqual((result['nginx'], result['sshd']), (None, None))
+        self.assertEqual(result['sections']['nginx']['status'], 'not_installed')
+
+    def test_failed_sshd_keeps_the_nginx_facts(self):
+        def run(command):
+            if command[0] == 'sshd':
+                raise probe.ProbeError('sshd exited 255')
+            return 'http2 on;'
+
+        with mock.patch.object(probe, 'require'), mock.patch.object(probe, 'run', side_effect=run):
+            result = probe.probe({'nginx': probe.section_nginx, 'sshd': probe.section_sshd})
+        self.assertTrue(result['nginx']['http2'])
+        self.assertEqual(result['sections']['sshd']['error'], 'sshd exited 255')
 
 
 class Apps(unittest.TestCase):

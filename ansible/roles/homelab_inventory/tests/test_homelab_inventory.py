@@ -10,6 +10,7 @@ import http.server
 import importlib.util
 import io
 import json
+import socket
 import stat
 import sys
 import tempfile
@@ -36,7 +37,8 @@ def probe_data(**changes):
         'packages': [{'name': 'a', 'architecture': 'all', 'version': '1', 'source': 'a',
                       'source_version': '1'}],
         'stale_libraries': [], 'containers': [], 'apps': [], 'unpackaged': [], 'listening': [],
-        'facts': {'nginx.http2': None},
+        'nginx': {'http2': True, 'http3': False},
+        'sshd': {'password_authentication': False, 'root_password_login': False},
     }
     data['sections'] = {name: {'status': 'ok', 'error': None} for name in inv.SECTIONS}
     data.update(changes)
@@ -51,11 +53,26 @@ class RunLimited(unittest.TestCase):
     def test_passes_stdin_and_returns_stdout(self):
         self.assertEqual(inv.run_limited(['cat'], b'x' * 200000), b'x' * 200000)
 
-    def test_timeout_kills_the_command(self):
-        started = time.monotonic()
-        with self.assertRaisesRegex(inv.CollectError, 'timed out'):
-            inv.run_limited(['sh', '-c', 'sleep 30 & sleep 30'], timeout=0.3)
-        self.assertLess(time.monotonic() - started, 5)
+    def test_timeout_kills_the_command_and_its_children(self):
+        with tempfile.TemporaryDirectory() as folder:
+            pid_file = Path(folder) / 'pid'
+            started = time.monotonic()
+            with self.assertRaisesRegex(inv.CollectError, 'timed out'):
+                inv.run_limited(['sh', '-c', f'sleep 30 & echo $! > {pid_file}; wait'], timeout=0.5)
+            self.assertLess(time.monotonic() - started, 5)
+            self.assertTrue(self.gone(int(pid_file.read_text())))
+
+    @staticmethod
+    def gone(pid):
+        for _ in range(50):
+            try:
+                state = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()[0]
+            except OSError:
+                return True
+            if state == 'Z':
+                return True
+            time.sleep(0.05)
+        return False
 
     def test_oversized_output_is_an_error(self):
         with self.assertRaisesRegex(inv.CollectError, 'output over'):
@@ -234,6 +251,28 @@ class Opnsense(unittest.TestCase):
     def test_unreachable(self):
         result = inv.collect_opnsense('http://127.0.0.1:1', self.key)
         self.assertEqual(result['errors'], ['unreachable (ConnectionRefusedError)'])
+
+    def test_broken_replies(self):
+        for reply, error in (
+            (b'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nff\r\n{"a"', 'IncompleteRead'),
+            (b'garbage\r\n\r\n', 'BadStatusLine'),
+        ):
+            with self.subTest(error=error), socket.create_server(('127.0.0.1', 0)) as server:
+                def serve(server=server, reply=reply):
+                    connection, _ = server.accept()
+                    with connection:
+                        connection.recv(65536)
+                        connection.sendall(reply)
+
+                threading.Thread(target=serve, daemon=True).start()
+                result = inv.collect_opnsense(f'http://127.0.0.1:{server.getsockname()[1]}', self.key)
+                self.assertEqual(result['errors'], [f'broken reply ({error})'])
+
+    def test_unforeseen_error_is_recorded_by_type_only(self):
+        with mock.patch.object(inv, 'fetch_firmware', side_effect=RuntimeError('s3cr3t')):
+            self.assertEqual(self.collect()['errors'], ['RuntimeError'])
+        with mock.patch.object(inv, 'probe_output', side_effect=RuntimeError('s3cr3t')):
+            self.assertEqual(inv.collect_guest(LXC, b'')['errors'], ['RuntimeError'])
 
     def test_missing_or_malformed_key(self):
         self.key.write_text('secret=s3cr3t\n')

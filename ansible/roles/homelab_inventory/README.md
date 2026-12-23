@@ -39,11 +39,16 @@ A probed guest also has `sections`, which gives every section below its own `sta
 | `apps` | Known software from outside Debian, with its version |
 | `unpackaged` | Other running programs that no Debian package owns, by path |
 | `listening` | Listening ports. `other_namespace` marks a port held by a host-network container, whose process is not named |
-| `facts` | Named settings as true or false, or `null` where the service is absent |
+| `nginx` | Whether `http2` and `http3` are on in any server block |
+| `sshd` | Whether `password_authentication` and `root_password_login` are on |
 
 Only processes in the host's own PID namespace count, because PVE sees every container's processes and a Docker host sees its containers'.
 
 `unpackaged` does not catch Python or Node apps, which run under a packaged interpreter, or tools that are not running.
+
+The weekly drift report (`runner-toolbox/scripts/patch_report.py`) has its own probe, which overlaps with this one on kernels, deleted libraries and containers. A fix to how either reads those probably belongs in both.
+
+The snapshots map the fleet's versions and open ports. Mount the dataset only into a container that needs it, and read-only.
 
 The probe never outputs container environment variables, configuration files or command lines, and its errors never quote a command's output. The collector drops any field it does not expect. To collect something new, add it both to `files/probe.py` and to `SECTIONS` in `files/homelab_inventory.py`.
 
@@ -67,7 +72,7 @@ Create a dedicated OPNsense user holding only the `System: Firmware` privilege, 
 # 600 root /zpool/secrets/opnsense-malek.txt
 ```
 
-It is `0600`, unlike the rest of the secrets store, to keep it out of the apply runner's `/pve/secrets` mount. That is a limit, not a guarantee: the runner configures PVE as root, so a compromised runner could still read it. The privilege also allows updating and rebooting the firewall, and OPNsense has nothing narrower that covers this request. That risk is accepted.
+It is `0600`, unlike the rest of the secrets store, to keep it out of the apply runner's `/pve/secrets` mount. That is a limit, not a guarantee: the runner configures PVE as root, so a compromised runner could still read it. The reverse proxy also sees it in clear, because it ends the TLS connection. The privilege allows updating and rebooting the firewall, so either one being compromised would give an attacker that too. That risk is accepted.
 
 ## Dependencies
 
@@ -109,7 +114,7 @@ Confirm that an unprivileged container's root could read it:
 
 ### Searching a snapshot for secrets
 
-`tests/check_secrets.py` looks for known secrets in a snapshot and reports names, never values. It runs where the secrets already are, so none of them leave their host. Values under 8 characters are skipped. So are variables whose name marks them as a user, host, address, port, URL or public key, unless the name also says password, secret or token, or the URL contains a login. Skipped names are listed.
+`tests/check_secrets.py` looks for known secrets in a snapshot and reports names, never values. It runs where the secrets already are, so none of them leave their host. Values under 8 characters are skipped. So are variables whose name marks them as a user, host, address, port, URL or public key, unless the name also says password, secret or token, or the URL contains a login. Skipped names are listed. A line that is not an assignment, as in a key file, is searched for whole.
 
 ```bash
 script="$(cat ansible/roles/homelab_inventory/tests/check_secrets.py)"

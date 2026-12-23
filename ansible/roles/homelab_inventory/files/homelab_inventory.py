@@ -12,6 +12,7 @@ import argparse
 import base64
 import concurrent.futures
 import datetime
+import http.client
 import json
 import os
 import re
@@ -59,8 +60,8 @@ SECTIONS = {
     'unpackaged': [str],
     'listening': [{'proto': str, 'address': str, 'port': int, 'process': str,
                    'other_namespace': bool}],
-    'facts': {'nginx.http2': bool, 'nginx.http3': bool,
-              'sshd.password_authentication': bool, 'sshd.root_password_login': bool},
+    'nginx': {'http2': bool, 'http3': bool},
+    'sshd': {'password_authentication': bool, 'root_password_login': bool},
 }
 
 STRING_LIMIT = 500
@@ -69,6 +70,11 @@ LIST_LIMIT = 20000
 
 class CollectError(Exception):
     pass
+
+
+def describe(error):
+    """An unforeseen error is named by type only: its message could quote data."""
+    return str(error) if isinstance(error, CollectError) else type(error).__name__
 
 
 # running commands
@@ -231,8 +237,8 @@ def collect_guest(guest, script):
         return {**guest, 'errors': []}
     try:
         result, errors = read_probe(probe_output(guest, script))
-    except CollectError as error:
-        return {**guest, 'status': 'error', 'errors': [str(error)]}
+    except Exception as error:  # pylint: disable=broad-except
+        return {**guest, 'status': 'error', 'errors': [describe(error)]}
     return {**guest, 'status': 'partial' if errors else 'ok', 'errors': errors, **result}
 
 
@@ -271,6 +277,8 @@ def fetch_firmware(url, key_file):
     except OSError as error:
         reason = getattr(error, 'reason', error)
         raise CollectError(f'unreachable ({type(reason).__name__})') from None
+    except http.client.HTTPException as error:
+        raise CollectError(f'broken reply ({type(error).__name__})') from None
     if len(body) > OUTPUT_LIMIT:
         raise CollectError(f'output over {OUTPUT_LIMIT} bytes')
     return parse_json(body)
@@ -300,8 +308,8 @@ def collect_opnsense(url, key_file):
     entry = {'id': 'opnsense', 'kind': 'firewall', 'name': 'opnsense'}
     try:
         return {**entry, 'status': 'ok', 'errors': [], **read_firmware(fetch_firmware(url, key_file))}
-    except CollectError as error:
-        return {**entry, 'status': 'error', 'errors': [str(error)]}
+    except Exception as error:  # pylint: disable=broad-except
+        return {**entry, 'status': 'error', 'errors': [describe(error)]}
 
 
 # snapshot

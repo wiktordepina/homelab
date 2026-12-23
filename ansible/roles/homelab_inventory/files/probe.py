@@ -206,25 +206,27 @@ CONTAINER_FORMAT = (
 )
 
 
+def inspect_container(container_id):
+    container = json.loads(run(['docker', 'inspect', '--format', CONTAINER_FORMAT, container_id]))
+    container['name'] = container['name'].lstrip('/')
+    container['digests'] = json.loads(run([
+        'docker', 'image', 'inspect', '--format', '{{json .RepoDigests}}', container['image_id'],
+    ])) or []
+    return container
+
+
 def section_containers():
     require('docker')
     ids = run(['docker', 'ps', '-q', '--no-trunc']).split()
     containers = []
     for container_id in ids:
         try:
-            output = run(['docker', 'inspect', '--format', CONTAINER_FORMAT, container_id])
+            containers.append(inspect_container(container_id))
         except ProbeError:
-            # A short-lived CI container can exit between the two commands.
-            if container_id not in run(['docker', 'ps', '-q', '--no-trunc']).split():
-                continue
-            raise
-        container = json.loads(output)
-        container['name'] = container['name'].lstrip('/')
-        digests = json.loads(run([
-            'docker', 'image', 'inspect', '--format', '{{json .RepoDigests}}', container['image_id'],
-        ]))
-        container['digests'] = digests or []
-        containers.append(container)
+            # A short-lived CI container, and then its image, can disappear
+            # while it is being inspected.
+            if container_id in run(['docker', 'ps', '-q', '--no-trunc']).split():
+                raise
     return containers
 
 
@@ -306,9 +308,9 @@ def section_listening():
 def nginx_facts(config):
     lines = [line.split('#', 1)[0] for line in config.splitlines()]
     return {
-        'nginx.http2': any(
+        'http2': any(
             re.match(r'\s*(http2\s+on\s*;|listen\s[^;]*\shttp2\b)', line) for line in lines),
-        'nginx.http3': any(re.match(r'\s*listen\s[^;]*\squic\b', line) for line in lines),
+        'http3': any(re.match(r'\s*listen\s[^;]*\squic\b', line) for line in lines),
     }
 
 
@@ -317,22 +319,20 @@ def sshd_facts(config):
     password = settings['passwordauthentication'] == 'yes'
     interactive = settings.get('kbdinteractiveauthentication') == 'yes'
     return {
-        'sshd.password_authentication': password,
-        'sshd.root_password_login':
+        'password_authentication': password,
+        'root_password_login':
             settings['permitrootlogin'] == 'yes' and (password or interactive),
     }
 
 
-def section_facts():
-    facts = dict.fromkeys((
-        'nginx.http2', 'nginx.http3', 'sshd.password_authentication', 'sshd.root_password_login'))
-    for command, parse in (('nginx', nginx_facts), ('sshd', sshd_facts)):
-        try:
-            require(command)
-        except NotInstalled:
-            continue
-        facts.update(parse(run([command, '-T'])))
-    return facts
+def section_nginx():
+    require('nginx')
+    return nginx_facts(run(['nginx', '-T']))
+
+
+def section_sshd():
+    require('sshd')
+    return sshd_facts(run(['sshd', '-T']))
 
 
 SECTIONS = {
@@ -344,7 +344,8 @@ SECTIONS = {
     'apps': section_apps,
     'unpackaged': section_unpackaged,
     'listening': section_listening,
-    'facts': section_facts,
+    'nginx': section_nginx,
+    'sshd': section_sshd,
 }
 
 
