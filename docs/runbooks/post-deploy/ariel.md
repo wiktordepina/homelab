@@ -84,7 +84,7 @@ unset b
 # 644
 ```
 
-Mode `0644`, as for every secret here: the runner is unprivileged. To replace the LiteLLM key alone, rewrite that line with `sed -i '/^export ARIEL_LITELLM_KEY=/d'` first, then append as above.
+Mode `0644`, as for every secret here: the runner is unprivileged. The first command creates the file, so run it only the first time: running it again deletes the other three keys. To replace the forge token later, delete its line with `sed -i '/^export ARIEL_FORGE_TOKEN=/d' /zpool/secrets/ariel.sh` and append the new one with `>>`. To replace the LiteLLM key alone, rewrite that line with `sed -i '/^export ARIEL_LITELLM_KEY=/d'` first, then append as above.
 
 To rotate the Brave key: add a new key on Brave's dashboard, swap the line, converge 219 (the changed settings restart SearXNG), check that Brave answers (step 6), then delete the old key on the dashboard:
 

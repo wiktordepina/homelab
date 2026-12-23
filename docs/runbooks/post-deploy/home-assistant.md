@@ -65,7 +65,7 @@ With `network_mode: host` already set in the docker-compose, HA can see the Hue 
 - HA should auto-detect the Bridge IP on the LAN.
 - Press the physical link button on the Bridge when prompted.
 
-If the Bridge does not appear in auto-discovery, add it manually using its LAN IP (find it in the pihole DHCP leases at `https://pihole.homelab.matagoth.com`). There is no IaC equivalent — pairing requires the physical button press.
+If the Bridge does not appear in auto-discovery, add it manually using its LAN IP (find it in the OPNsense DHCP leases at `https://opnsense.homelab.matagoth.com`). There is no IaC equivalent — pairing requires the physical button press.
 
 ## 4. Long-lived access token for monitoring (deferred)
 
@@ -73,19 +73,20 @@ Prometheus is not yet wired to scrape HA. When you want to enable it:
 
 1. In HA: **Profile (bottom-left) → Security → Long-lived access tokens → Create token**. Name it `prometheus`. Copy the token (only shown once).
 2. Store the token on the Proxmox host: append `export HA_PROM_TOKEN='<token>'` to `/zpool/secrets/homeassistant.sh`, mode `0644`.
-3. Add to `ansible/roles/prometheus/files/prometheus.yaml`:
+3. Make the `prometheus` role write the token to `/etc/prometheus/ha_token` (`0640 root:prometheus`). It does not do this yet, and it copies `prometheus.yaml` as it is, so a variable in that file would reach Prometheus unexpanded.
+4. Add to `ansible/roles/prometheus/files/prometheus.yaml`:
    ```yaml
    - job_name: homeassistant
      metrics_path: /api/prometheus
      scheme: http
-     bearer_token: "${HA_PROM_TOKEN}"
+     authorization:
+       credentials_file: /etc/prometheus/ha_token
      static_configs:
        - targets: ["10.20.1.206:8123"]
          labels:
            app: homeassistant
    ```
-   (Prometheus 2.x supports env-var substitution in the bearer token field via `--enable-feature=expand-environment-variables`; alternatively use `bearer_token_file` pointing at a file the role drops in place.)
-4. Re-run `ansible_lxc 210`.
+5. Re-run `ansible_lxc 210`.
 
 This is *deferred* until monitoring is wired up, and is an *automation candidate* if upstream ever offers a non-interactive way to mint a service token.
 

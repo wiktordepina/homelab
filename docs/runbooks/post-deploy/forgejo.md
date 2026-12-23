@@ -13,6 +13,10 @@ Forgejo runs as a native binary in LXC 216 at `10.20.1.216`, configured by the `
 | `forge-deploy` | `deploy` | read: code, releases | Those a host deploys | `read:repository` | One token per role in `/zpool/secrets/` |
 | `matagoth` | owner | admin | All | - | Nowhere; minted when needed |
 
+## Before you start
+
+Every call below that shows `<matagoth-token>` needs a token for `matagoth`, the admin account created by hand after the first converge (see the [forgejo role README](../../../ansible/roles/forgejo/README.md#post-deploy-steps)). Mint a short-lived one under **Settings -> Applications** with `write:organization`, `write:repository`, `write:user` and `read:admin`, and delete it when you are done.
+
 ## 1. The organisation and the `ci` team
 
 Repositories that carry CI live in the `matagoth-zaibatsu` organisation, not under the `matagoth` user. The reason is `forge-ci` (below): it is not an admin and every repository is private, so it must be granted access explicitly, and an organisation team is where those grants live. They are deliberately made one repository at a time rather than inherited by every repository, because a team's access is only as contained as the token that carries it.
@@ -137,8 +141,9 @@ curl -X PUT \
   https://forge.homelab.matagoth.com/api/v1/teams/<agents-team-id>/repos/matagoth-zaibatsu/<repo>
 ```
 
-Before granting one, check two things, because write access on a repository with Actions enabled reaches further than the repository:
+Before granting one, check three things, because write access on a repository with Actions enabled reaches further than the repository:
 
+- **Whether `main` is protected.** It must be before the grant lands, not after: see *Protect `main`* below. Without the merge allowlist, the bot can merge its own pull request.
 - **Its Actions secrets.** A branch the bot pushes can add a workflow that prints any secret the repository receives. The repository must hold no secret the bot should not have. Today that rules out `fin_hub`, which holds `FORGE_CI_TOKEN` (section 2).
 - **Whether a Release deploys it.** The `agents` team has no releases unit, but that does not keep the bot from Releases: a branch it pushes can carry a workflow, and the automatic job token can create one. So a repository whose Releases deploy something must not be granted until the deploying side verifies the tag signature itself. Today that also rules out `fin_hub`.
 

@@ -61,7 +61,7 @@ Run the database query from the [Forgejo runbook](forgejo.md) again: `units` sho
 A release is a `VERSION` bump merged to moebius's `main`; its release workflow tags it and attaches the binary and its `.sha256`. Take the three pins from the forge:
 
 ```bash
-v=0.1.0
+v=<new-version>
 curl -s -H "Authorization: token <matagoth-token>" \
   "https://forge.homelab.matagoth.com/api/v1/repos/matagoth-zaibatsu/moebius/git/refs/tags/v$v" \
   | jq -r '.[0].object.sha'
@@ -93,7 +93,7 @@ Three values, none of them printed: `forge-deploy`'s token, minted straight from
 # 644
 ```
 
-Mode `0644`, as for every secret here: the runner is unprivileged. To rotate a service token, replace its line the same way (`sed -i '/^export MOEBIUS_WRITE_TOKEN=/d'` first), converge 220, and update its holder (step 6 for the write token).
+Mode `0644`, as for every secret here: the runner is unprivileged. The first command creates the file, so run it only the first time: running it again deletes both service tokens. To replace the forge token later, delete its line with `sed -i '/^export MOEBIUS_FORGE_TOKEN=/d' /zpool/secrets/moebius.sh` and append the new one with `>>`. To rotate a service token, replace its line the same way (`sed -i '/^export MOEBIUS_WRITE_TOKEN=/d'` first), converge 220, and update its holder (step 6 for the write token).
 
 ## 4. Apply
 
