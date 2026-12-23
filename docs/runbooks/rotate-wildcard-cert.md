@@ -62,10 +62,11 @@ Certbot provisions a temporary `_acme-challenge` TXT record for the challenge an
 /opt/certbot/bin/certbot renew --dns-cloudflare-propagation-seconds 120
 ```
 
-This is a transient failure mode and rarely recurs; if it recurs, the problem is more likely with Cloudflare than with the homelab. Useful sanity check that the challenge record is being seen by public DNS:
+This is a transient failure mode and rarely recurs; if it recurs, the problem is more likely with Cloudflare than with the homelab. To check that public DNS sees the challenge records, ask a public resolver for both while certbot is waiting; they do not exist at any other time:
 
 ```bash
-dig _acme-challenge.matagoth.com TXT
+dig +short TXT _acme-challenge.matagoth.com @1.1.1.1
+dig +short TXT _acme-challenge.homelab.matagoth.com @1.1.1.1
 ```
 
 ### Credential rejection
@@ -93,14 +94,10 @@ Converge 110 to push the credential file into the container (`gh workflow run _l
 
 ### Rate limit
 
-Let's Encrypt enforces both per-domain and per-account rate limits. If a recent batch of failed renewals exhausted the allowance, no further renewal will succeed for some time. The remedy is to wait; in the interim, the existing certificate is still valid. Use the `--staging` flag when iterating on a fix that requires repeated attempts:
+Let's Encrypt enforces both per-domain and per-account rate limits. If a recent batch of failed renewals exhausted the allowance, no further renewal will succeed for some time. The remedy is to wait; in the interim, the existing certificate is still valid. When a fix needs repeated attempts, use a dry run, which talks to the staging server and saves nothing:
 
 ```bash
-/opt/certbot/bin/certbot certonly \
-  --staging \
-  --dns-cloudflare \
-  --dns-cloudflare-credentials /opt/certbot/cloudflare.ini \
-  -d matagoth.com -d '*.homelab.matagoth.com'
+/opt/certbot/bin/certbot renew --dry-run
 ```
 
 ### Disabled or removed timer
@@ -112,12 +109,14 @@ If automation has been turned off — sometimes inadvertently, sometimes by a pr
 When automation is healthy but a renewal needs to happen *now* — for example, immediately after rotating the Cloudflare token, to confirm everything works — invoke certbot directly on LXC 110:
 
 ```bash
-# Dry-run first; safe and does not consume rate limit
+# Proves the token and the DNS challenge; changes nothing
 /opt/certbot/bin/certbot renew --dry-run
 
-# Real renewal
-/opt/certbot/bin/certbot renew
+# Replaces the certificate even if it is not due. Counts against the rate limit.
+/opt/certbot/bin/certbot renew --force-renewal
 ```
+
+Plain `certbot renew` skips a certificate that is not close to expiry and still exits successfully, so it proves nothing about a new token.
 
 A successful renewal, manual or from the timer, also reloads nginx so the new certificate is picked up without a process restart. The reload is done by a deploy hook the `certbot` role installs at `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh`. A plain `--dry-run` skips deploy hooks; to test the hook as well, without replacing the certificate:
 
@@ -132,11 +131,11 @@ If for any reason the hook did not fire, reload nginx by hand:
 systemctl reload nginx
 ```
 
-Use the `--staging` flag for any manual run that is not certain to succeed. A manual production run that fails counts against the rate limit.
+Use `--dry-run` for any manual run that is not certain to succeed. A manual production run that fails counts against the rate limit.
 
 ## First-time issuance
 
-Used only when the certificate was destroyed entirely or this is a fresh proxy container. The role normally takes care of this; the explicit command is here for emergency use:
+Needed when the certificate was destroyed or 110 was rebuilt. The role installs certbot but never issues a certificate, so the first converge of a new 110 is expected to fail when nginx restarts without one. Issue it with the command below, then dispatch the converge of 110 again.
 
 ```bash
 /opt/certbot/bin/certbot certonly \
@@ -156,12 +155,12 @@ After issuance, the certificate files live at:
 | Certificate only  | `/etc/letsencrypt/live/matagoth.com/cert.pem`           |
 | CA chain          | `/etc/letsencrypt/live/matagoth.com/chain.pem`          |
 
-Nginx references them in its server block:
+Each catalogue entry gets a server block that references them:
 
 ```nginx
 server {
     listen 443 ssl;
-    server_name *.homelab.matagoth.com;
+    server_name <name>.homelab.matagoth.com;
 
     ssl_certificate     /etc/letsencrypt/live/matagoth.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/matagoth.com/privkey.pem;

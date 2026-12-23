@@ -6,6 +6,8 @@ For each symptom, the structure is the same: what the symptom looks like, the mo
 
 The runbook is deliberately not exhaustive. Failures specific to one service belong with that service's documentation; failures specific to one upstream tool are usually best diagnosed using that tool's documentation. What lives here is the homelab-shaped subset: the failures that arise from the homelab's particular shape and conventions.
 
+Known failures documented elsewhere: [Home Assistant's remote URL returns 403](post-deploy/home-assistant.md#nabu-casa-remote-url-returns-403-forbidden), and [known converge failures](patch-sweep.md#4-converge) (image prune timeout, remote access cut off for an old Home Assistant).
+
 ## A new service is unreachable
 
 A new service has been provisioned and configured, but trying to reach it fails. The cause is almost always a missing piece of the lockstep checklist; see [add-service](add-service.md).
@@ -58,7 +60,12 @@ A Terraform or Ansible apply fails with an authentication-related error against 
 
 A Terraform apply fails because the state is locked, or because the plan shows changes nobody recently made through IaC.
 
-**State is locked.** A previous apply was interrupted (process killed, runner rebooted, container stopped mid-run) and left the state lock in place. ZFS pool, host filesystem, or the runner's state mount may be involved. The remedy is to release the lock; do this only after confirming no other apply is genuinely running.
+**State is locked.** Another apply is using the same state file. The lock belongs to the running process and goes with it, so do not try to force it. Find the other run and let it finish:
+
+```bash
+gh run list --status in_progress
+./run/host-ssh 600 'docker ps --filter name=runner'
+```
 
 **Plan shows unexpected changes to a container.** Someone has changed the container's configuration on the Proxmox host outside of IaC, or the container's configuration has drifted because of a Proxmox upgrade. The plan is correct: it shows the difference between what IaC declares and what is currently true. Reconcile by either updating `config/lxc/<vmid>.yaml` to match reality or applying to make reality match the YAML.
 
@@ -69,6 +76,14 @@ A Terraform apply fails because the state is locked, or because the plan shows c
 A configuration apply fails with an SSH or unreachable error.
 
 **The container is not running.** Provisioning succeeded but the container is stopped, perhaps because of a host reboot. Start the container and retry.
+
+**A GPU container will not start.** 204 needs `/dev/nvidia*` on PVE. If PVE booted a kernel with no built NVIDIA module, the nodes are missing and the container refuses to start:
+
+```bash
+./run/pve-ssh 'uname -r; dkms status; systemctl --no-pager status nvidia-device-nodes | head -5'
+```
+
+Fix the module and converge PVE (`gh workflow run _pve.yml --ref main`), then start the container by hand, because the converge does not: `./run/pve-ssh pct start 204`. The [gpu_drivers README](../../ansible/roles/gpu_drivers/README.md#boot-chain-on-the-host) explains the chain.
 
 **The container is running but the SSH service is not yet up.** Newly provisioned hosts have a brief window where they are running but the SSH service has not finished starting. The rendered playbook already waits for the connection before running any role, so this should no longer surface as a failure — if it does, the wait timed out, meaning the host took unusually long to boot or never finished. Check the console through Proxmox rather than simply retrying.
 
@@ -88,9 +103,23 @@ Replies there but not from the laptop mean the router's entry is stale. Compare 
 
 GitHub reports the runner as offline; workflows queue but do not start.
 
-**The runner container is stopped.** Start it through Proxmox.
+**The runner container is stopped, or its service is.** Check from the laptop:
 
-**The runner service inside the container is not running.** Restart it. The runner installs as a system service; it should start on boot. If it does not, the install is broken and the runner role needs to re-apply.
+```bash
+./run/pve-ssh 'pct status 600'                 # pct start 600 if stopped
+./run/host-ssh 600 'systemctl status "actions.runner.*" --no-pager | head -5'
+./run/host-ssh 600 'systemctl restart "actions.runner.*"'
+```
+
+If 600 refuses the SSH connection, push the laptop's key to it once with `./run/host-key-push 600`.
+
+If the service is missing or will not start, re-apply the runner role from the laptop, from a checkout of `origin/main`. A workflow cannot do it, and `ansible_lxc` refuses the runner range:
+
+```bash
+bootstrap/apply-runner converge 600
+```
+
+**The runner is fine and the job is only queued.** A run waits while another run in the same `concurrency` group is in progress, which looks the same from the outside. `gh run list --status in_progress` shows it.
 
 **The runner is running but cannot reach GitHub.** A network problem between the homelab and GitHub. Confirm the runner can resolve and reach the upstream endpoints; this is rarely the cause but is worth ruling out.
 
@@ -116,6 +145,8 @@ If the refused name is one the job genuinely needs, add it to `forgejo_runner_eg
 
 Configure the tool to use `HTTPS_PROXY` (it is already in every job's environment) rather than opening the firewall.
 
+**Squid answered 503, not 403.** `TCP_TUNNEL/503 ... HIER_NONE` in its log is a failed DNS lookup that squid is holding on to, not a refusal. Retry a minute later. The same squid fences 218 and 219, so these checks work there too.
+
 **The cache misses every time.** If squid's log shows `TCP_DENIED` for the runner's own address on port 40000, the daemon is sending cache traffic through the proxy. Its unit's `NO_PROXY` must include the runner's own address.
 
 ## A workflow apply succeeded but the change is not live
@@ -134,6 +165,13 @@ gh workflow run _lxc.yml --ref main -f vmid="<vmid> - <hostname>" -f tf_action=a
 **Only one of the relevant control planes was applied.** The workflow's matrix includes the layers that were edited, but if a cross-cutting layer was edited (DNS, reverse proxy, monitoring) and the workflow does not include it, the change committed without being applied. Check the workflow definition against the layers that were edited in the commit.
 
 **The change was applied but caching is in the way.** Browser caches and DNS caches both routinely conceal a successful change. A hard reload, a new browser session, or waiting for the relevant TTL to expire usually clears it. If the homelab's internal resolver is itself caching aggressively, reduce the record's TTL for the next change cycle.
+
+**An earlier converge failed part-way.** Ansible queues restarts until the end of a run, so a converge that fails after writing a file never restarts the service, and the next one sees nothing to change. Compare when the service started with when its config changed, then restart it:
+
+```bash
+./run/host-ssh <vmid> 'systemctl show -p ActiveEnterTimestamp <service>; stat -c %y <config-file>'
+./run/host-ssh <vmid> 'systemctl restart <service>'
+```
 
 **The applied state is correct but a downstream service has not picked it up.** Some services reload only on signal, restart, or schedule. A reverse proxy reload after a configuration edit, a service restart after a configuration file change, a metrics collector reload after a scrape change: these may need to be triggered explicitly and may be missing from the configuration role. The fix is in the role, not in the apply.
 
