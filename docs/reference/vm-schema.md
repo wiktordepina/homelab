@@ -11,13 +11,15 @@ A VM file has two top-level sections:
 - A **provisioning** section, consumed by Terraform, declaring how the VM is shaped on Proxmox.
 - A **configuration** section, consumed by Ansible, declaring the roles to apply once the VM is running.
 
-The two top-level keys are `terraform:` and `ansible:`. There is no `pve_extra:` analog as there is for LXCs — VMs do not need an escape hatch into raw Proxmox config because the structured fields cover the cases where one would be reached for (USB pass-through, multi-NIC, additional disks).
+The two top-level keys are `terraform:` and `ansible:`. There is no `pve_extra:` analog as there is for LXCs — VMs do not need an escape hatch into raw Proxmox config because the structured fields cover the cases where one would be reached for (USB pass-through, extra NICs). A second disk is not supported yet and needs a change to the module.
 
 ## Provisioning fields
 
 Provisioning declares VM identity, resources, network attachment, and any hardware pass-through.
 
-Identity fields (VMID, hostname, IP, nameserver) follow the same rules as LXCs: VMID is the address by the `10.20.1.<vmid>` mapping (which [rolls over](lxc-schema.md#vmid-ranges) above `255`), hostname determines the internal DNS record, the address is given with its `/16` mask. The provisioning section never declares the SSH key — that is injected by the runner from its own environment, the same way it is for LXCs.
+Identity fields (VMID, hostname, IP, nameserver) follow the same rules as LXCs: VMID is the address by the `10.20.1.<vmid>` mapping (which [rolls over](lxc-schema.md#vmid-ranges) above `255`), hostname determines the internal DNS record, the address is given with its `/16` mask. The provisioning section never declares SSH keys; the toolbox injects the public keys committed under `config/`, the same way it does for LXCs.
+
+There is no `hwaddr` field for VMs. A rebuilt VM gets a new MAC, so clear its ARP entry on the router if the runner cannot reach it; [troubleshooting](../runbooks/troubleshooting.md#ansible-cannot-reach-a-container) has the steps.
 
 Resource fields cover CPU sockets and cores, memory, and the rootfs disk size. Defaults are sized for a small Linux daemon (1 socket, 1 core, 1 GiB RAM, 8 GiB disk); override per-VM where the workload needs more.
 
@@ -38,7 +40,7 @@ The clone source defaults to `tmpl-debian-13-cloudinit` (VMID 9000, see the [bui
 
 ## Cloud-init
 
-VMs use cloud-init for first-boot configuration. The provider populates the cloud-init drive on each apply with the VM's network configuration (`ipconfig0`), upstream nameserver, and the runner's SSH public key. There is no per-VM cloud-init customisation knob — every VM gets the same shape, and per-VM behaviour belongs in the Ansible roles, not in cloud-init. Keeping cloud-init minimal preserves the Terraform/Ansible split: cloud-init exists only to get a freshly cloned VM to a state Ansible can SSH into.
+VMs use cloud-init for first-boot configuration. The provider populates the cloud-init drive on each apply with the VM's network configuration (`ipconfig0`), upstream nameserver, and those SSH public keys. There is no per-VM cloud-init customisation knob — every VM gets the same shape, and per-VM behaviour belongs in the Ansible roles, not in cloud-init. Keeping cloud-init minimal preserves the Terraform/Ansible split: cloud-init exists only to get a freshly cloned VM to a state Ansible can SSH into.
 
 ## Network attachments
 
@@ -48,7 +50,7 @@ A VM can declare `extra_networks`, but each entry takes only a `bridge` and an o
 
 ## USB pass-through
 
-A VM can declare a list of USB devices to pass through under `usb_passthrough`, each entry an object with a `host` selector in the form `vendor_id:product_id` (e.g. `37ad:0600`). Pass-through happens at the QEMU level — the guest sees a real USB device with full kernel-driver support, no cgroup or bind-mount setup required and no privileged-container caveats.
+A VM can declare a list of USB devices to pass through under `usb_passthrough`, each entry an object with a `host` selector in the form `vendor_id:product_id` (e.g. `37ad:0600`). Pass-through happens at the QEMU level — the guest sees a real USB device with full kernel-driver support, no cgroup or bind-mount setup required and no privileged-container caveats. The module currently exposes one USB slot, so the list takes at most one entry.
 
 This is the cleanest of the homelab's hardware pass-through paths and is the principal motivation for keeping VM provisioning in the IaC.
 

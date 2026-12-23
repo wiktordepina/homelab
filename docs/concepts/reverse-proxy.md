@@ -14,7 +14,7 @@ The proxy is **not** an internet front door. It is not exposed beyond the LAN. P
 
 Each homelab service could in principle run its own TLS. The proxy exists so that there is exactly one certificate (a wildcard for `*.homelab.matagoth.com`) to renew on exactly one container, rather than N certificates on N services with N different renewal mechanisms. The operational cost of running TLS is paid once, and every service behind the proxy benefits.
 
-A consequence is that the path between the proxy and the backend is plain HTTP. The codeowner accepts this because the path is on the LAN, between containers on the same host. If the threat model ever requires container-to-container encryption, the model has to change; today it does not.
+A consequence is that the path between the proxy and most backends is plain HTTP. The codeowner accepts this because that path runs between guests on the same host. A few backends insist on HTTPS with their own certificate, which the proxy accepts without verifying. A few are devices outside the host, so their traffic crosses the physical network; that is accepted because it stays on the homelab's own cabling. If the threat model ever requires verified encryption behind the proxy, the model has to change; today it does not.
 
 ## When a service half-works
 
@@ -37,6 +37,8 @@ Several services in the homelab depend on WebSockets or long-lived streaming con
 
 The proxy's configuration is therefore expected to support, by default, every backend that needs WebSockets — not as a per-service opt-in. The codeowner's pattern is "configure the proxy correctly once, treat it as table-stakes, never tune it per-service unless there is a strong reason". Specifically the proxy advertises HTTP/1.1 to backends, forwards the upgrade and connection headers, and passes the original scheme so backends can build correct URLs.
 
+Two limits remain at their defaults and can look like the same fault. Large uploads are refused with a 413, and a connection that stays silent for a minute is closed. Both are proxy settings, so raise them there.
+
 This is a *concept* to hold rather than a config to copy: when a new service appears to half-work, suspect the proxy configuration before suspecting the service.
 
 ## Trusted proxies on the backend
@@ -49,10 +51,10 @@ When wiring up a new browser-facing service, the question to ask is "does this s
 
 ## What the proxy does not do
 
-The proxy does not authenticate users; backends authenticate their own users. The proxy does not rewrite payloads; it forwards them as-is. The proxy does not load-balance; there is one backend per route. The proxy does not handle public exposure; that is Cloudflare Tunnel's job. The codeowner keeps the proxy thin precisely because that makes it cheap to reason about and rare to need to change.
+The proxy does not authenticate users; backends authenticate their own users. It can restrict a name to a few client addresses, for services too sensitive to offer to the whole LAN; a client outside the list gets a 403 from the proxy, not from the backend. The proxy does not rewrite payloads; it forwards them as-is. The proxy does not load-balance; there is one backend per route. The proxy does not handle public exposure; that is Cloudflare Tunnel's job. The codeowner keeps the proxy thin precisely because that makes it cheap to reason about and rare to need to change.
 
 ## Adding a backend
 
 Adding a new backend to the proxy is part of the service-lifecycle checklist; see [service-lifecycle](service-lifecycle.md) and the [add-service runbook](../runbooks/add-service.md).
 
-The proxy does not hold its own list of backends. It reads the shared service catalogue, as do the LAN-side proxy DNS zone and the index dashboard, so that a service is declared once and the three layers cannot disagree about it. Previously each layer was edited separately and any one of them being forgotten produced a service that half-worked — resolving but not proxying, or reachable but absent from the index. See [reference/service-catalogue](../reference/service-catalogue.md).
+The proxy does not hold its own list of backends. It reads the shared service catalogue, as do the LAN-side proxy DNS zone and the index dashboard, so that a service is declared once and the three layers cannot disagree about it. See [reference/service-catalogue](../reference/service-catalogue.md).

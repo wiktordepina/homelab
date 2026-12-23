@@ -2,7 +2,7 @@
 
 Almost every workload in the homelab is a guest on the Proxmox host, an LXC container or a VM, declared and reconciled by the two control planes that own the fleet. A small number of workloads cannot fit that model, because they need hardware the Proxmox host does not have or cannot expose meaningfully: GPIO pins, USB peripherals tied to a particular physical location, sensors and actuators wired into the room they observe.
 
-These workloads run on *external hosts* — physical machines outside the Proxmox host that this repository still configures, just through a thinner control plane than the LXC fleet uses. This document explains why the carve-out exists, what the homelab manages on those hosts and what it does not, and how an external host differs from an LXC in the operator's mental model.
+These workloads run on *external hosts* — physical machines outside the Proxmox host that this repository still configures, just through a thinner control plane than the LXC fleet uses. This document explains why the carve-out exists, what the homelab manages on those hosts and what it does not, and how an external host differs from an LXC in the operator's mental model. At times the only external host is an idle one, kept ready for work of this kind.
 
 For the schema describing an individual external host, see [reference/external-host-schema](../reference/external-host-schema.md). For the procedural walkthrough of adding one, see [runbooks/add-external-host](../runbooks/add-external-host.md).
 
@@ -47,7 +47,7 @@ External hosts participate in most cross-cutting concerns the same way LXCs do.
 
 **Reverse proxy.** If an external host exposes a UI intended for browser access, it gets an entry in the service catalogue like any other service, and the proxy route and its name follow from that. The proxy treats the external host as just another upstream.
 
-**Monitoring.** The metrics collector scrapes external hosts the same way it scrapes LXCs, given a target address.
+**Monitoring.** The metrics collector can scrape an external host the same way it scrapes an LXC, given a target address.
 
 **CI matrix.** The deploy workflow has an analogous slot for external hosts, kept separate from the LXC matrix because the operations applied to them are different (configuration only, no provisioning).
 

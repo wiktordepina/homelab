@@ -44,17 +44,23 @@ Roles ship with sensible defaults. Container-specific overrides live at the call
 
 This keeps the role generic and the container's YAML the single source of "what does this container actually look like". You can answer "what is special about this container" by reading one file.
 
+## Parking
+
+A service that is not needed for a while can be parked instead of removed. The guest is stopped, does not start with the host, and leaves the routine deploy, because an apply would start it. Its data, name and proxy entry stay, so its monitoring reads as down while it is parked. The declaration says that it is parked and why. A parked service is not half-deployed: the state is deliberate and written down.
+
 ## Removal
 
-Removing a service is the lockstep model in reverse. Cross-cutting references go first: removed from CI matrix, removed from monitoring, removed from the proxy, removed from DNS. Once nothing references the service, the container is destroyed via Terraform. The container's YAML is deleted last, after destruction succeeds.
+Removing a service is the lockstep model in reverse, in two changes. The first takes the service out of routine deploys, monitoring, the service catalogue and DNS, and is applied. Once nothing references the service, the guest is destroyed. The second deletes the guest's declaration together with its entry in the manual deploy menu. Those two stay until the end because the destroy reads the declaration and is started from the menu, and lint insists that they match.
 
 Doing this in order matters because Terraform destruction is the irreversible step; the prior steps are reversible up until the moment the container goes away. If the destruction fails or reveals that something still depends on the service, the situation is recoverable. If the container is destroyed first, it is not.
+
+Destroying a guest deletes its own disk. Data kept on the host and mounted into the guest survives, so deciding whether to keep or delete it is a separate, final step.
 
 ## When a service is "done"
 
 A service is done when:
 
-- It is reachable by name on the internal zone.
+- It is reachable by name on the internal zone, if anything connects to it.
 - It is reachable through the proxy if it has a UI.
 - It appears in monitoring if it exposes metrics.
 - It is in the CI matrix and the next routine deploy includes it.
