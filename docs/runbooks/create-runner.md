@@ -262,6 +262,8 @@ The bootstrap is deliberately small. It creates the container on PVE from `confi
 
 It all goes through PVE (`pct create`, `pct push`, `pct exec`), so the laptop only needs to reach PVE, which `./run/pve-ssh` already does. The new container does not have to trust the laptop, and homelab DNS does not have to be up.
 
+PVE also runs a daily read-only inventory probe inside the container with `pct exec`, from the [`homelab_inventory` role](../../ansible/roles/homelab_inventory/README.md). A new runner needs no setup for it.
+
 ### Before you start
 
 - **The shared SSH key is in the secrets store.** Every guest trusts one apply-runner key, `config/worker_id_rsa.pub`. Its private half must be at `/zpool/secrets/runner_id_rsa` on PVE, with the `.pub` alongside, both `0644`. The `runner` role refuses to continue without them.

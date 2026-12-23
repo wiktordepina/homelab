@@ -1,0 +1,15 @@
+{{ ansible_managed | comment }}
+[Unit]
+Description=Write a read-only inventory of every guest to the zpool
+Wants=network-online.target
+After=network-online.target pve-guests.service
+RequiresMountsFor=/{{ homelab_inventory_dataset }} /zpool/secrets
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/homelab-inventory \
+  --output-dir /{{ homelab_inventory_dataset }} \
+  --keep-days {{ homelab_inventory_keep_days }} \
+  --opnsense-url {{ homelab_inventory_opnsense_url }} \
+  --opnsense-key-file {{ homelab_inventory_opnsense_key_file }}
+TimeoutStartSec=45min

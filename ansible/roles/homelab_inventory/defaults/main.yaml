@@ -1,0 +1,6 @@
+---
+homelab_inventory_dataset: zpool/inventory
+homelab_inventory_schedule: "*-*-* 07:30:00"
+homelab_inventory_keep_days: 30
+homelab_inventory_opnsense_url: https://opnsense.homelab.matagoth.com
+homelab_inventory_opnsense_key_file: /zpool/secrets/opnsense-malek.txt
