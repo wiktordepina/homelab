@@ -1,3 +1,5 @@
+# certifi, charset-normalizer, idna and urllib3 come from requests: pinned here
+# because Dependabot only sees packages this file names.
 certifi==2026.11.20
 charset-normalizer==3.5.3
 idna==3.22
