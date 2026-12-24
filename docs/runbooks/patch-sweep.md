@@ -146,12 +146,18 @@ Pins and where their upstream lives are listed in `config/patching/upstreams.yam
 
 ### Python dependencies
 
-The drift report does not cover the toolbox's `uv.lock` or the pinned `requirements.txt` files in the roles. Dependabot does: it raises a pull request for each group of security fixes, as configured in `.github/dependabot.yml`. A role that gains a `requirements.txt` needs its directory added there.
+The drift report does not cover the toolbox's `uv.lock` or the pinned `requirements.txt` files in the roles. Dependabot does: it raises a pull request for each group of security fixes, as configured in `.github/dependabot.yml`. A role that gains a `requirements.txt` needs its directory added there. Dependabot sees only the packages the file names, so pin the indirect ones too.
 
 The pull requests also depend on a repository setting that lives only in GitHub. This prints `true` when it is on:
 
 ```bash
 gh api repos/{owner}/{repo}/automated-security-fixes --jq .enabled
+```
+
+If it prints `false`, turn it on:
+
+```bash
+gh api -X PUT repos/{owner}/{repo}/automated-security-fixes
 ```
 
 Dependabot cannot always produce a fix, so list the open alerts during a sweep as well:
