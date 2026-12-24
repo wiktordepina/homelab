@@ -144,6 +144,31 @@ docker buildx imagetools inspect <image>:<tag> | awk '/^Digest:/{print $2}'
 
 Pins and where their upstream lives are listed in `config/patching/upstreams.yaml`. A pin is only watched once it has an entry there. Prometheus, `graphite_exporter`, ariel's SearXNG image and the workstation's `fj` have none today, so check those by hand.
 
+### Python dependencies
+
+The drift report does not cover the toolbox's `uv.lock` or the pinned `requirements.txt` files in the roles. Dependabot does: it raises a pull request for each group of security fixes, as configured in `.github/dependabot.yml`. A role that gains a `requirements.txt` needs its directory added there.
+
+The pull requests also depend on a repository setting that lives only in GitHub. This prints `true` when it is on:
+
+```bash
+gh api repos/{owner}/{repo}/automated-security-fixes --jq .enabled
+```
+
+Dependabot cannot always produce a fix, so list the open alerts during a sweep as well:
+
+```bash
+gh api --paginate 'repos/{owner}/{repo}/dependabot/alerts?state=open' \
+  --jq '.[] | [.security_advisory.severity, .dependency.manifest_path, .dependency.package.name, .security_vulnerability.first_patched_version.identifier] | @tsv' | sort -u
+```
+
+Upgrade only the packages named, so that Ansible itself does not move to a new major version as a side effect:
+
+```bash
+cd runner-toolbox && uv lock -P <package>
+```
+
+After merging, a toolbox change takes effect on the next workflow run. A role change needs its hosts converged as in step 4.
+
 ## 6. Restart debt
 
 "Replaced libs still loaded" means a library was upgraded under running processes: they keep the old copy, security fix or not, until they restart. `reboot-required` on an LXC means the same thing, since LXCs share the PVE kernel.

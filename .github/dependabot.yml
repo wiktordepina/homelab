@@ -1,0 +1,26 @@
+# Security fixes only: a limit of 0 turns routine version updates off, and
+# does not apply to security updates. `schedule` is required but unused.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /runner-toolbox
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      toolbox-security:
+        applies-to: security-updates
+        patterns: ['*']
+  - package-ecosystem: pip
+    directories:
+      - /ansible/roles/foxess_mqtt_bridge/files
+      - /ansible/roles/glow_energy_importer/files
+      - /ansible/roles/signum_mqtt_bridge/files
+      - /ansible/roles/switchbot_bridge/files
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      roles-security:
+        applies-to: security-updates
+        patterns: ['*']
