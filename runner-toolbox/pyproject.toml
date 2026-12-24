@@ -2,7 +2,7 @@
 name = "toolbox"
 version = "0.1.0"
 description = "toolbox environment"
-requires-python = ">=3.13"
+requires-python = ">=3.13,<3.15"
 dependencies = [
     "ansible>=12.2.0",
     "ansible-lint>=24.10.0",
