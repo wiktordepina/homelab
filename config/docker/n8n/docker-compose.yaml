@@ -1,7 +1,9 @@
 ---
 services:
   n8n:
-    image: docker.n8n.io/n8nio/n8n:2.46.7
+    # Not docker.n8n.io, which n8n documents: it pulls from Docker Hub through a
+    # shared address, whose rate limit other people's pulls use up.
+    image: n8nio/n8n:2.46.7
     container_name: n8n
     restart: unless-stopped
     ports:
