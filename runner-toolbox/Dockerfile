@@ -1,4 +1,4 @@
-ARG BASE_IMAGE_TAG=12
+ARG BASE_IMAGE_TAG=13
 
 FROM debian:${BASE_IMAGE_TAG}
 
@@ -24,14 +24,13 @@ RUN <<SETUP
   locale-gen
   # => get dependencies
   apt-get install --no-install-recommends -y \
+    ca-certificates \
     jq \
     ssh \
     unzip \
     curl \
     git \
-    gnupg \
-    wget \
-    software-properties-common
+    wget
   # => setup uv and ansible
   wget -O- "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz" | \
     tar -xz --directory /tmp
@@ -39,12 +38,6 @@ RUN <<SETUP
   uv sync
   uv run ansible-galaxy collection install community.docker
   # => setup terraform
-  wget -O- https://apt.releases.hashicorp.com/gpg | \
-  gpg --dearmor | \
-  tee /usr/share/keyrings/hashicorp-archive-keyring.gpg
-  gpg --no-default-keyring \
-    --keyring /usr/share/keyrings/hashicorp-archive-keyring.gpg \
-    --fingerprint
   git clone https://github.com/tfutils/tfenv.git ~/.tfenv
   ln -s ~/.tfenv/bin/* /usr/local/bin
   tfenv install "${TERRAFORM_VERSION}"
