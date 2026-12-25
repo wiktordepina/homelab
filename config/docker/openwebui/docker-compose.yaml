@@ -13,6 +13,8 @@ services:
     restart: unless-stopped
     image: ghcr.io/open-webui/open-webui:main
     container_name: openwebui
+    environment:
+      CORS_ALLOW_ORIGIN: https://localai.homelab.matagoth.com
     ports:
       - "80:8080"
     volumes:
