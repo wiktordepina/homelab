@@ -70,6 +70,52 @@ Keys with no name are LiteLLM's own login sessions.
 
 Then send one request with each restricted key. The [ariel page](ariel.md#2-the-quarantine-model-and-its-key-in-litellm) has a command that also checks the key is refused other models.
 
+## Rotating the database password
+
+`LITELLM_DB_PWD` belongs to `llmproxy`, a superuser in the stack's Postgres. Postgres reads it from the environment only when its volume is empty, so the password has to be changed in the database as well as in the secrets store. A converge on its own would lock LiteLLM out.
+
+Home Assistant reads spend as `reporting`, with `LITELLM_REPORTING_PWD`, and is not affected. To rotate that one, replace its line and converge 207, which sets it in the database, then update Home Assistant.
+
+A converge also pulls new images, so snapshot first:
+
+```bash
+./run/pve-ssh 'zfs snapshot zpool/subvol-207-disk-0@pre-rotate-<yyyy-mm-dd>'
+```
+
+Set the new password in both places, then converge straight away: until the converge finishes, LiteLLM cannot open new database connections. The value goes into a URL unescaped, so keep it to hex. Run this in one shell; it never prints the value:
+
+```bash
+new=$(openssl rand -hex 32)
+
+printf '%s\n' "$new" | ./run/pve-ssh 'read -r v && sed -i "/^export LITELLM_DB_PWD=/d" /zpool/secrets/litellm.sh && printf "export LITELLM_DB_PWD=%s\n" "$v" >> /zpool/secrets/litellm.sh'
+
+printf "ALTER USER llmproxy WITH PASSWORD '%s';\n" "$new" | ./run/host-ssh 207 'docker exec -i litellm_db psql -v ON_ERROR_STOP=1 -U llmproxy -d litellm'
+# ALTER ROLE
+
+gh workflow run _lxc.yml --ref main -f "vmid=207 - localai" -f tf_action=apply
+```
+
+Check that the database accepts it. `-h db` matters: Postgres trusts connections from localhost without a password, so a check without it always passes.
+
+```bash
+printf '%s\n' "$new" | ./run/host-ssh 207 'docker exec -i litellm_db sh -c "read -r p; PGPASSWORD=\$p psql -w -h db -U llmproxy -d litellm -Atc \"select 1\""'
+# 1
+unset new
+```
+
+The rotation is not finished until the converge succeeds. If it fails, LiteLLM looks healthy but still holds the old password and works only through connections it already has open, so fix the cause and dispatch it again.
+
+After the converge, the stack is healthy and `reporting` has exited cleanly:
+
+```bash
+./run/host-ssh 207 'docker ps -a --filter label=com.docker.compose.project=litellm --format "{{.Names}} {{.Status}}"'
+# litellm-reporting-1 Exited (0) 1 minute ago
+# litellm-litellm-1 Up 1 minute (healthy)
+# litellm_db Up 1 minute (healthy)
+```
+
+Then send one chat through Open WebUI and check that its spend reaches Home Assistant's `llm-costs` dashboard. Destroy the snapshot once everything works.
+
 ## Backing it up
 
 Nothing copies this database anywhere. Take a dump before rebuilding 207 or upgrading LiteLLM across a major version:
