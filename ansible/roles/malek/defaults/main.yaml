@@ -40,6 +40,8 @@ malek_snapshot_wait: 3600
 
 # The write-only ntfy user's token, also read by the ntfy role on its own host.
 malek_ntfy_token: "{{ lookup('ansible.builtin.env', 'NTFY_MALEK_TOKEN') }}"
+# Not used here: without it, the ntfy role leaves the user out.
+malek_ntfy_password_hash: "{{ lookup('ansible.builtin.env', 'NTFY_MALEK_PASSWORD_HASH') }}"
 malek_ntfy_ip: 10.20.1.202
 malek_ntfy_creds_file: /etc/malek/ntfy.sh
 

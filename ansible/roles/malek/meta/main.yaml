@@ -1,7 +1,8 @@
 ---
 dependencies:
   # Syft and Grype read whatever is in public images, and the host holds a list
-  # of the homelab's weak spots, so it reaches only what it needs.
+  # of the homelab's weak spots, so with malek_egress_enforce on it reaches only
+  # what it needs.
   - role: egress_proxy
     vars:
       egress_proxy_enforce: "{{ malek_egress_enforce }}"

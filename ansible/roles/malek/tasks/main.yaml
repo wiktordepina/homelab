@@ -4,9 +4,10 @@
     that:
       - malek_forge_token is match('^[0-9a-f]{40}$')
       - malek_ntfy_token is match('^tk_[a-z0-9]{29}$')
+      - malek_ntfy_password_hash is match('^\$2[aby]\$')
     fail_msg: >-
-      MALEK_FORGE_TOKEN (/pve/secrets/malek.sh) and NTFY_MALEK_TOKEN
-      (/pve/secrets/ntfy.sh) must be exported on the apply runner. See
+      MALEK_FORGE_TOKEN (/pve/secrets/malek.sh), and NTFY_MALEK_PASSWORD_HASH
+      and NTFY_MALEK_TOKEN (/pve/secrets/ntfy.sh), must be exported on the apply runner. See
       post-deploy-setup for how each is made.
     quiet: true
   no_log: true
@@ -283,3 +284,26 @@
     daemon_reload: true
     state: started
     enabled: true
+
+# A failed run's alert is all this host ever sends, so a login that ntfy
+# refuses would go unnoticed. ntfy answers an anonymous request too, with the
+# user name "*".
+- name: Log in to ntfy with the alert token
+  ansible.builtin.uri:
+    url: "http://{{ malek_ntfy_ip }}/v1/account"
+    headers:
+      Authorization: "Basic {{ (':' ~ malek_ntfy_token) | b64encode }}"
+    return_content: true
+  register: malek_ntfy_login
+  failed_when: false
+  no_log: true
+
+- name: Require ntfy to know the malek user
+  ansible.builtin.assert:
+    that:
+      - malek_ntfy_login.status == 200
+      - malek_ntfy_login.json.username == 'malek'
+    fail_msg: >-
+      ntfy did not accept the token (HTTP {{ malek_ntfy_login.status }}).
+      Converge ntfy's host first, so that it has the malek user.
+    quiet: true

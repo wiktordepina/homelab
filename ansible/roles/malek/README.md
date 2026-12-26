@@ -14,7 +14,9 @@ It fails if any step failed. Without a snapshot from today, or when the import f
 
 A failure sends one ntfy alert through the `host_alerts` role. `match` fails whenever something that should have been checked was not, and its alert gives only a number; the report has the names. A guest the inventory could not read therefore alerts twice, once from PVE and once from here. Nothing alerts when this host itself is down.
 
-The converge only enables the timer. A run takes hours when the cache is empty, and it fails when any guest or feed does.
+The converge ends by logging in to ntfy with the token, without sending anything, so it fails if ntfy's host has not been converged with the `malek` user. It enables the timer but does not start a run. A run takes hours when the cache is empty, and it fails when any guest or feed does.
+
+A run that succeeds sends nothing, whatever it found. Findings are only stored, and `malek-report` is the only way to see them: no alert does not mean nothing needs patching.
 
 ## Reading the results
 

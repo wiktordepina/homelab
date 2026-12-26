@@ -8,7 +8,7 @@ Three things the role cannot do. The dataset comes before the change is merged, 
 
 ## 1. Create the dataset
 
-The database lives in `/zpool/malek` on PVE, so a rebuilt container keeps it. It must exist before the merge: a change to `config/pve/playbook.yaml` converges PVE straight away, and its snapshot list names the dataset. Terraform needs it too, to create 221:
+The database lives in `/zpool/malek` on PVE, so a rebuilt container keeps it. It must exist before the merge: a change to `config/pve/playbook.yaml` converges PVE straight away, and its snapshot list names the dataset. The converge of 221 needs it too, to mount it:
 
 ```bash
 ./run/pve-ssh 'zfs create zpool/malek && chown 100000:100000 /zpool/malek && ls -ldn /zpool/malek'
