@@ -1,0 +1,309 @@
+---
+- name: Require the secrets
+  ansible.builtin.assert:
+    that:
+      - malek_forge_token is match('^[0-9a-f]{40}$')
+      - malek_ntfy_token is match('^tk_[a-z0-9]{29}$')
+      - malek_ntfy_password_hash is match('^\$2[aby]\$')
+    fail_msg: >-
+      MALEK_FORGE_TOKEN (/pve/secrets/malek.sh), and NTFY_MALEK_PASSWORD_HASH
+      and NTFY_MALEK_TOKEN (/pve/secrets/ntfy.sh), must be exported on the apply runner. See
+      post-deploy-setup for how each is made.
+    quiet: true
+  no_log: true
+
+- name: Install nftables
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+
+- name: Create the nftables include directory
+  ansible.builtin.file:
+    path: "{{ malek_ingress_nft_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Template the ingress ruleset
+  ansible.builtin.template:
+    src: ingress.nft.j2
+    dest: "{{ malek_ingress_nft_file }}"
+    owner: root
+    group: root
+    mode: '0644'
+    validate: nft -c -f %s
+  notify: Reload ingress firewall
+
+- name: Install the ingress firewall unit
+  ansible.builtin.template:
+    src: ingress-firewall.service.j2
+    dest: /etc/systemd/system/ingress-firewall.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reload ingress firewall
+
+# Started, and flushed now rather than at the end, so the host is never
+# open unfenced.
+- name: Enable and start the ingress firewall
+  ansible.builtin.systemd_service:
+    name: ingress-firewall
+    daemon_reload: true
+    state: started
+    enabled: true
+
+- name: Apply a changed ingress ruleset
+  ansible.builtin.meta: flush_handlers
+
+- name: Create the service group
+  ansible.builtin.group:
+    name: "{{ malek_user }}"
+    gid: "{{ malek_uid }}"
+    system: true
+
+- name: Create the service user
+  ansible.builtin.user:
+    name: "{{ malek_user }}"
+    uid: "{{ malek_uid }}"
+    group: "{{ malek_user }}"
+    system: true
+    home: "{{ malek_data_home }}/malek"
+    create_home: false
+    shell: /usr/sbin/nologin
+
+# The data directory is a bind mount of /zpool/malek on PVE, owned there by the
+# container's root, so the owner set here is the service user's mapped uid.
+- name: Create the data and cache directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ malek_user }}"
+    group: "{{ malek_user }}"
+    mode: '0750'
+  loop:
+    - "{{ malek_data_home }}/malek"
+    - "{{ malek_cache_home }}/malek"
+    - "{{ malek_cache_home }}/malek/tmp"
+
+- name: Read the installed binary's checksum
+  ansible.builtin.stat:
+    path: "{{ malek_binary }}"
+    checksum_algorithm: sha256
+  register: malek_installed
+
+# Downloaded on the apply runner, checked there against the pinned commit and
+# sha256, and copied over: this host never reaches the forge. The token goes in
+# a header, never the URL.
+- name: Ship the pinned release
+  when: malek_installed.stat.checksum | default('') != malek_sha256
+  block:
+    - name: Check the tag is the pinned commit
+      ansible.builtin.uri:
+        url: "{{ malek_forge_url }}/api/v1/repos/{{ malek_repo }}/git/refs/tags/v{{ malek_version }}"
+        headers:
+          Authorization: "token {{ malek_forge_token }}"
+        return_content: true
+      delegate_to: localhost
+      become: false
+      register: malek_tag
+      failed_when: false
+      no_log: true
+
+    # Out of the no_log above, which has to hide the token, so a wrong pin
+    # says what it found.
+    - name: Require the tag to be the pinned commit
+      ansible.builtin.assert:
+        that:
+          - malek_tag.status == 200
+          - (malek_tag.json | first).object.sha == malek_commit
+        fail_msg: >-
+          v{{ malek_version }}: HTTP {{ malek_tag.status }}, commit
+          {{ (malek_tag.json | default([{}], true) | first).object.sha | default('none') }},
+          pinned {{ malek_commit }}
+        quiet: true
+
+    - name: Create a scratch directory on the runner
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: -malek
+      delegate_to: localhost
+      become: false
+      register: malek_scratch
+
+    - name: Download the release binary on the runner
+      ansible.builtin.get_url:
+        url: >-
+          {{ malek_forge_url }}/{{ malek_repo }}/releases/download/v{{ malek_version
+          }}/malek-{{ malek_version }}-linux-amd64
+        headers:
+          Authorization: "token {{ malek_forge_token }}"
+        dest: "{{ malek_scratch.path }}/malek"
+        mode: '0755'
+      delegate_to: localhost
+      become: false
+      no_log: true
+
+    # Checked here rather than by get_url, whose no_log would hide a mismatch.
+    - name: Read the downloaded binary's checksum
+      ansible.builtin.stat:
+        path: "{{ malek_scratch.path }}/malek"
+        checksum_algorithm: sha256
+      delegate_to: localhost
+      become: false
+      register: malek_downloaded
+
+    - name: Require the pinned binary
+      ansible.builtin.assert:
+        that:
+          - malek_downloaded.stat.checksum == malek_sha256
+        fail_msg: >-
+          malek-{{ malek_version }}-linux-amd64 has sha256
+          {{ malek_downloaded.stat.checksum }}, pinned {{ malek_sha256 }}
+        quiet: true
+
+    - name: Install the binary
+      ansible.builtin.copy:
+        src: "{{ malek_scratch.path }}/malek"
+        dest: "{{ malek_binary }}"
+        owner: root
+        group: root
+        mode: '0755'
+
+  always:
+    - name: Remove the scratch directory on the runner
+      ansible.builtin.file:
+        path: "{{ malek_scratch.path }}"
+        state: absent
+      delegate_to: localhost
+      become: false
+      when: malek_scratch.path is defined
+
+- name: Check the installed binary reports the pinned version
+  ansible.builtin.command:
+    cmd: "{{ malek_binary }} version"
+  register: malek_reported
+  changed_when: false
+  failed_when: malek_reported.rc != 0 or malek_reported.stdout | trim != malek_version
+
+- name: Create the tools directory
+  ansible.builtin.file:
+    path: /opt/malek
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+# Kept, so that a changed pin is noticed: get_url compares the file's checksum.
+- name: Download Grype and Syft
+  ansible.builtin.get_url:
+    url: "https://github.com/anchore/{{ item.name }}/releases/download/v{{ item.version }}/{{ item.name }}_{{ item.version }}_linux_amd64.tar.gz"
+    checksum: "sha256:{{ item.sha256 }}"
+    dest: "/opt/malek/{{ item.name }}.tar.gz"
+    owner: root
+    group: root
+    mode: '0644'
+  loop: &malek_tools
+    - { name: grype, version: "{{ malek_grype_version }}", sha256: "{{ malek_grype_sha256 }}" }
+    - { name: syft, version: "{{ malek_syft_version }}", sha256: "{{ malek_syft_sha256 }}" }
+  loop_control:
+    label: "{{ item.name }} {{ item.version }}"
+
+- name: Install Grype and Syft
+  ansible.builtin.unarchive:
+    src: "/opt/malek/{{ item.name }}.tar.gz"
+    dest: /usr/local/bin
+    include:
+      - "{{ item.name }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: '0755'
+  loop: *malek_tools
+  loop_control:
+    label: "{{ item.name }} {{ item.version }}"
+
+# The Debian template has no curl, which host-alert posts with.
+- name: Install curl
+  ansible.builtin.apt:
+    name: curl
+    state: present
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: "{{ malek_ntfy_creds_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+# host-alert wants user:password. ntfy takes a token as the password of an
+# empty user name.
+- name: Write host-alert's ntfy credentials
+  ansible.builtin.copy:
+    content: |
+      NTFY_CREDS={{ (':' ~ malek_ntfy_token) | quote }}
+    dest: "{{ malek_ntfy_creds_file }}"
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+
+- name: Install the daily script
+  ansible.builtin.copy:
+    src: malek_daily.py
+    dest: /usr/local/bin/malek-daily
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Install the report wrapper
+  ansible.builtin.template:
+    src: malek-report.j2
+    dest: /usr/local/sbin/malek-report
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Install the units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - malek.service
+    - malek.timer
+
+# Only the timer. A run takes hours when the cache is empty, and fails when any
+# guest or feed does.
+- name: Enable the timer
+  ansible.builtin.systemd_service:
+    name: malek.timer
+    daemon_reload: true
+    state: started
+    enabled: true
+
+# A failed run's alert is all this host ever sends, so a login that ntfy
+# refuses would go unnoticed. ntfy answers an anonymous request too, with the
+# user name "*".
+- name: Log in to ntfy with the alert token
+  ansible.builtin.uri:
+    url: "http://{{ malek_ntfy_ip }}/v1/account"
+    headers:
+      Authorization: "Basic {{ (':' ~ malek_ntfy_token) | b64encode }}"
+    return_content: true
+  register: malek_ntfy_login
+  failed_when: false
+  no_log: true
+
+- name: Require ntfy to know the malek user
+  ansible.builtin.assert:
+    that:
+      - malek_ntfy_login.status == 200
+      - malek_ntfy_login.json.username == 'malek'
+    fail_msg: >-
+      ntfy did not accept the token (HTTP {{ malek_ntfy_login.status }}).
+      Converge ntfy's host first, so that it has the malek user.
+    quiet: true

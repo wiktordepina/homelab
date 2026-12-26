@@ -122,3 +122,16 @@ pins:
     repo: library/postgres
     name_filter: '16.'
     tag: '(16\.[0-9]+)'
+
+  # Change Grype and Syft only with a malek release that was tested with them.
+  - name: Grype (malek)
+    file: ansible/roles/malek/defaults/main.yaml
+    pattern: 'malek_grype_version: "([^"]+)"'
+    source: github
+    repo: anchore/grype
+
+  - name: Syft (malek)
+    file: ansible/roles/malek/defaults/main.yaml
+    pattern: 'malek_syft_version: "([^"]+)"'
+    source: github
+    repo: anchore/syft

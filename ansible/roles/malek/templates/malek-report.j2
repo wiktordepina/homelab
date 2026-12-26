@@ -1,0 +1,15 @@
+#!/bin/sh
+# {{ ansible_managed }}
+#
+# Prints the daily service's results, as root:
+#   malek-report [--all] [--date YYYY-MM-DD]
+#   malek-report counts
+# Plain `malek` as root would open an empty database of root's own.
+set -eu
+cd /
+if [ "${1:-}" != counts ]; then
+  set -- report "$@"
+fi
+exec runuser -u {{ malek_user }} -- env \
+  XDG_DATA_HOME={{ malek_data_home }} XDG_CACHE_HOME={{ malek_cache_home }} \
+  {{ malek_binary }} "$@"

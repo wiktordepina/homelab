@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+
+[Unit]
+Description=Run malek daily
+
+[Timer]
+OnCalendar={{ malek_schedule }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

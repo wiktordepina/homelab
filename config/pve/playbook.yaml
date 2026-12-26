@@ -12,6 +12,10 @@
           - name: zpool/terraform
             mode: daily
             keep: 5
+          # A malek upgrade changes the database, and an older malek refuses it.
+          - name: zpool/malek
+            mode: daily
+            keep: 14
     - telegraf
     - role: host_alerts
       vars:

@@ -81,3 +81,10 @@ scrape_configs:
       - targets: ["10.20.1.220:9100"]
         labels:
           app: moebius
+  - job_name: malek_node
+    metrics_path: /metrics
+    scheme: http
+    static_configs:
+      - targets: ["10.20.1.221:9100"]
+        labels:
+          app: malek

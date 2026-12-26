@@ -1,0 +1,27 @@
+---
+# malek: matches the daily inventory against public vulnerability data. A timer
+# and nothing listening; it reads the snapshots, never a guest. See the malek
+# role README.
+terraform:
+  vmid: 221
+  hostname: malek
+  ip_address: 10.20.1.221/16
+  nameserver: 10.20.0.1
+  cpu_core_count: 2
+  memory: 4096
+  swap: 512
+  start_on_boot: true
+  # Room for Grype's data and the container images malek unpacks side by side.
+  rootfs_size: 32G
+  ostemplate: local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst
+
+# The database outlives the container. The inventory is PVE's to write.
+pve_extra:
+  - mp0: /zpool/malek,mp=/var/lib/malek,backup=0
+  - mp1: /zpool/inventory,mp=/mnt/inventory,ro=1,backup=0
+
+ansible:
+  roles:
+    - base
+    - malek
+    - node_exporter

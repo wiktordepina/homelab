@@ -2,7 +2,7 @@
 Description=Alert on ntfy that %i failed
 Wants=network-online.target
 After=network-online.target
-RequiresMountsFor=/zpool/secrets
+RequiresMountsFor={{ host_alerts_ntfy_creds_file | dirname }}
 
 [Service]
 Type=oneshot

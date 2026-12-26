@@ -1,0 +1,64 @@
+---
+# The release to run, and what it must be: the tag's commit and the binary's
+# sha256, both from the release. A tag or binary that changed fails the
+# converge rather than changing the deploy.
+malek_version: "0.1.0"
+malek_commit: "87b0d4646b3616f854bfaeafd690f08a3f9d7339"
+malek_sha256: "fd4b534934d471de82de6009a228645692caf3d32a48fc6f3694690157caeee4"
+
+# The versions malek's own mise.toml pins. Change them with malek, not alone:
+# it reads the wording of Grype's warnings, and a new Syft makes it fetch every
+# image again. The sha256 is of the linux_amd64 tarball, from the release's
+# checksums file.
+malek_grype_version: "0.124.0"
+malek_grype_sha256: "eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe"
+malek_syft_version: "1.58.0"
+malek_syft_sha256: "8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8"
+
+# Fetched on the apply runner, not on this host, which never reaches the forge.
+# The token is forge-deploy's, minted for this role into /pve/secrets/malek.sh.
+malek_forge_url: http://forge.home.matagoth.com:3000
+malek_repo: matagoth-zaibatsu/malek
+malek_forge_token: "{{ lookup('ansible.builtin.env', 'MALEK_FORGE_TOKEN') }}"
+
+malek_user: malek
+# Fixed, because the data directory is a bind mount that outlives the
+# container: a rebuild that allocated another uid could not read its own files.
+malek_uid: 951
+malek_binary: /usr/local/bin/malek
+# malek adds its own name to both, so the database is in /var/lib/malek (a
+# bind mount) and the cache in /var/cache/malek (the root disk).
+malek_data_home: /var/lib
+malek_cache_home: /var/cache
+malek_inventory_dir: /mnt/inventory
+
+# On this host's clock, which is UTC. Later than the inventory can finish:
+# homelab_inventory_schedule, on PVE's clock, plus its unit's start timeout.
+malek_schedule: "*-*-* 08:30:00"
+# How long to wait for today's snapshot before giving up, in seconds.
+malek_snapshot_wait: 3600
+
+# The write-only ntfy user's token, also read by the ntfy role on its own host.
+malek_ntfy_token: "{{ lookup('ansible.builtin.env', 'NTFY_MALEK_TOKEN') }}"
+# Not used here: without it, the ntfy role leaves the user out.
+malek_ntfy_password_hash: "{{ lookup('ansible.builtin.env', 'NTFY_MALEK_PASSWORD_HASH') }}"
+malek_ntfy_ip: 10.20.1.202
+malek_ntfy_creds_file: /etc/malek/ntfy.sh
+
+# Outbound. False observes: everything is allowed, and what enforcement would
+# have refused is recorded. The allowlist is built from that record.
+malek_egress_enforce: false
+malek_egress_allowlist: []
+
+# Inbound. malek listens on nothing.
+malek_ingress_enforce: true
+malek_node_exporter_sources:
+  - 10.20.1.210   # Prometheus
+malek_node_exporter_port: 9100
+malek_ssh_sources:
+  - { addr: 10.10.10.40, comment: laptop }
+  - { addr: 10.100.10.10, comment: desktop }
+  - { addr: 10.20.6.0/24, comment: apply runners (600-699) }
+  # run/host-key-push installs keys from PVE
+  - { addr: 192.168.200.100, comment: PVE }
+malek_ingress_nft_file: /etc/nftables.d/ingress.nft

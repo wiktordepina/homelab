@@ -1,0 +1,34 @@
+# {{ ansible_managed }}
+
+[Unit]
+Description=Match today's homelab inventory against known vulnerabilities
+Wants=network-online.target
+After=network-online.target squid.service egress-firewall.service
+RequiresMountsFor={{ malek_data_home }}/malek {{ malek_inventory_dir }}
+
+[Service]
+Type=oneshot
+User={{ malek_user }}
+Group={{ malek_user }}
+Environment=XDG_DATA_HOME={{ malek_data_home }}
+Environment=XDG_CACHE_HOME={{ malek_cache_home }}
+Environment=HTTP_PROXY=http://127.0.0.1:{{ egress_proxy_port }}
+Environment=HTTPS_PROXY=http://127.0.0.1:{{ egress_proxy_port }}
+# Syft unpacks whole images here. /tmp is kept in memory.
+Environment=TMPDIR={{ malek_cache_home }}/malek/tmp
+# What a killed run left behind.
+ExecStartPre=/usr/bin/find {{ malek_cache_home }}/malek/tmp -mindepth 1 -delete
+ExecStart=/usr/local/bin/malek-daily --inventory {{ malek_inventory_dir }} --wait {{ malek_snapshot_wait }}
+# The wait, then a first run that downloads every image.
+TimeoutStartSec=5h
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths={{ malek_data_home }}/malek {{ malek_cache_home }}/malek
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+SystemCallArchitectures=native
+UMask=0027
