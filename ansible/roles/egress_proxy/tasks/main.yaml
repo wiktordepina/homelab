@@ -25,12 +25,11 @@
     egress_proxy_ntp_uid: "{{ ansible_facts.getent_passwd[egress_proxy_ntp_user][1] }}"
   when: egress_proxy_ntp_user | length > 0
 
+# Never empty, even for a host still observing with no names: copy refuses
+# empty content. squid skips the blank line.
 - name: Template the squid allowlist
   ansible.builtin.copy:
-    content: |
-      {% for name in egress_proxy_allowlist %}
-      {{ name }}
-      {% endfor %}
+    content: "{{ egress_proxy_allowlist | join('\n') }}\n"
     dest: /etc/squid/allowlist.txt
     owner: root
     group: root
