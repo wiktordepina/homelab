@@ -20,6 +20,18 @@ This role installs and configures ntfy, a simple HTTP-based pub-sub notification
 
 Refer to `vars/main.yaml` for configuration options.
 
+### Users
+
+The configuration comes from environment variables in `/pve/secrets/ntfy.sh`. Every topic is closed to anyone else.
+
+| User | Access | Variables |
+|------|--------|-----------|
+| `matagoth` | admin | `NTFY_PASSWORD_HASH` |
+| `bridge` | read and write `mc-capture`, `mc-notify` | `NTFY_BRIDGE_PASSWORD_HASH`, `NTFY_BRIDGE_TOKEN` |
+| `malek` | write `homelab-alerts` | `NTFY_MALEK_PASSWORD_HASH`, `NTFY_MALEK_TOKEN` |
+
+`bridge` and `malek` exist only when their hash is set.
+
 ## Dependencies
 
 - `base`

@@ -19,8 +19,8 @@
     mode: '0644'
 
 - name: Install the alert unit template
-  ansible.builtin.copy:
-    src: host-alert@.service
+  ansible.builtin.template:
+    src: host-alert@.service.j2
     dest: /etc/systemd/system/host-alert@.service
     mode: '0644'
   notify: Reload systemd

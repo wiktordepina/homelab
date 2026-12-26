@@ -7,21 +7,40 @@ cache-file: "/var/cache/ntfy/cache.db"
 cache-duration: "12h"
 
 auth-file: "/var/lib/ntfy/user.db"
+{% set bridge_hash = lookup('ansible.builtin.env', 'NTFY_BRIDGE_PASSWORD_HASH') %}
+{% set bridge_token = lookup('ansible.builtin.env', 'NTFY_BRIDGE_TOKEN') %}
+{% set malek_hash = lookup('ansible.builtin.env', 'NTFY_MALEK_PASSWORD_HASH') %}
+{% set malek_token = lookup('ansible.builtin.env', 'NTFY_MALEK_TOKEN') %}
 auth-users:
   - "matagoth:{{ lookup('ansible.builtin.env', 'NTFY_PASSWORD_HASH') }}:admin"
-{% if lookup('ansible.builtin.env', 'NTFY_BRIDGE_PASSWORD_HASH') %}
-  - "bridge:{{ lookup('ansible.builtin.env', 'NTFY_BRIDGE_PASSWORD_HASH') }}:user"
+{% if bridge_hash %}
+  - "bridge:{{ bridge_hash }}:user"
+{% endif %}
+{% if malek_hash %}
+  - "malek:{{ malek_hash }}:user"
 {% endif %}
 
-{% if lookup('ansible.builtin.env', 'NTFY_BRIDGE_PASSWORD_HASH') %}
-# mait-code Bridge: a scoped non-admin user confined to its two topics, so the
-# token that rides along in outbound reminder actions can never reach gh-worker.
+{% if bridge_hash or malek_hash %}
 auth-access:
+{% if bridge_hash %}
+  # mait-code Bridge: a scoped non-admin user confined to its two topics, so the
+  # token that rides along in outbound reminder actions can never reach gh-worker.
   - "bridge:mc-capture:rw"
   - "bridge:mc-notify:rw"
-{% if lookup('ansible.builtin.env', 'NTFY_BRIDGE_TOKEN') %}
+{% endif %}
+{% if malek_hash %}
+  # malek's host raises alerts and can read none.
+  - "malek:homelab-alerts:wo"
+{% endif %}
+{% endif %}
+
+{% if (bridge_hash and bridge_token) or (malek_hash and malek_token) %}
 auth-tokens:
-  - "bridge:{{ lookup('ansible.builtin.env', 'NTFY_BRIDGE_TOKEN') }}:mait-code-bridge"
+{% if bridge_hash and bridge_token %}
+  - "bridge:{{ bridge_token }}:mait-code-bridge"
+{% endif %}
+{% if malek_hash and malek_token %}
+  - "malek:{{ malek_token }}:host-alert"
 {% endif %}
 {% endif %}
 

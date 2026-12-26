@@ -15,6 +15,7 @@ Each service has its own page:
 | [Claude Code workstation](post-deploy/claude-code-workstation.md) | 218 | `matabot` and `forge-deploy` tokens | Login, repository grants, maitre-d password and tokens |
 | [ariel](post-deploy/ariel.md) | 219 | Repository grant, LiteLLM model and key, Brave key, secrets | Checks |
 | [moebius](post-deploy/moebius.md) (parked) | 220 | Dataset, repository grant, release pin, secrets | Checks, plugin settings |
+| [malek](post-deploy/malek.md) | 221 | Dataset, repository grant, secrets | First run, checks |
 | [NetAlertX](post-deploy/netalertx.md) | 213 | - | Scan settings, DHCP reservations, notifications |
 
 ## What belongs here

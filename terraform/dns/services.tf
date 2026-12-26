@@ -81,3 +81,10 @@ resource "dns_a_record_set" "moebius" {
   addresses = ["10.20.1.220"]
   ttl       = 500
 }
+
+resource "dns_a_record_set" "malek" {
+  zone      = "home.matagoth.com."
+  name      = "malek"
+  addresses = ["10.20.1.221"]
+  ttl       = 500
+}

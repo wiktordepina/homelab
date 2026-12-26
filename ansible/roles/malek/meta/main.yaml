@@ -1,0 +1,18 @@
+---
+dependencies:
+  # Syft and Grype read whatever is in public images, and the host holds a list
+  # of the homelab's weak spots, so it reaches only what it needs.
+  - role: egress_proxy
+    vars:
+      egress_proxy_enforce: "{{ malek_egress_enforce }}"
+      egress_proxy_allowlist: "{{ malek_egress_allowlist }}"
+      egress_proxy_direct_destinations:
+        - daddr: "{{ malek_ntfy_ip }}"
+          port: 80
+          comment: ntfy, for host-alert.
+  - role: host_alerts
+    vars:
+      host_alerts_units:
+        - malek.service
+      host_alerts_ntfy_url: "http://{{ malek_ntfy_ip }}"
+      host_alerts_ntfy_creds_file: "{{ malek_ntfy_creds_file }}"

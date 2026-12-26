@@ -38,6 +38,7 @@ A new LXC service touches the following layers. All of them belong in one commit
 8. **Persistent data**, if it must outlive the container. Create the dataset on PVE before the first apply (`zfs create zpool/<name> && chown 100000:100000 /zpool/<name>`) and mount it with a `pve_extra` line.
 9. **Version pin watch**, if the role or stack pins a version. Add an entry to `config/patching/upstreams.yaml`, or the weekly drift report will not notice new releases.
 10. **Dashboard**, if the scraped metrics are worth a view. Add a JSON file under the `graphana` role's `files/dashboards/`.
+11. **Image registry**, if a container image comes from a registry no other stack uses. Add its hosts to `malek_egress_allowlist` in the [malek role](../../ansible/roles/malek/README.md#the-fences), or malek's daily run cannot fetch the image and fails every day.
 
 Anything genuinely service-specific that you would need to know later (credentials it needs, manual steps after first apply, idiosyncratic upstream behaviour) is captured either in the role's notes or in the [post-deploy-setup runbook](post-deploy-setup.md).
 
@@ -64,6 +65,7 @@ A stack is lighter. The layers it touches:
 1. **Stack definition.** Add a directory `config/docker/<name>/` with a `docker-compose.yaml` and any supporting files. Templated environment values reference secrets that exist in `/pve/secrets/` on the runner.
 2. **Host LXC reference.** Edit the host LXC's `config/lxc/<vmid>.yaml` to list the new stack's identifier in the `containers:` variable of the `containers` role with state `up`. The next `ansible_lxc <vmid>` on that host picks it up.
 3. **Internal DNS, reverse proxy, monitoring, secrets**: same as for an LXC service, with the difference that the address points at the host LXC and the port is the one the stack publishes.
+4. **Image registry**, if no other stack uses it: the same allowlist step as for an LXC service.
 
 A stack does not get its own VMID, its own CI-matrix entry, or its own configuration role.
 
