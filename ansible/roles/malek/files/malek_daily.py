@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Run malek's daily sequence: import today's snapshot, update, match.
 
-Exits 1 if any step failed. `match` runs after a failed `update`, because
+Exits 1 if any step failed. A failed `update` is tried again, because a feed can
+be out of reach for a few minutes. `match` runs even when every try failed, because
 whatever does not depend on the failed feed can still be checked. It does not
 run without a snapshot from today: malek would match yesterday's again and save
 today's answers over yesterday's counts.
@@ -16,6 +17,11 @@ import time
 from pathlib import Path
 
 POLL_SECONDS = 30
+
+UPDATE_TRIES = 3
+# Squid answers 503 for minutes after a failed DNS lookup, so trying again
+# straight away would get the same answer.
+UPDATE_RETRY_SECONDS = 300
 
 
 def log(message):
@@ -44,6 +50,16 @@ def succeeded(malek, *args):
     return code == 0
 
 
+def update(malek):
+    for attempt in range(UPDATE_TRIES):
+        if attempt:
+            log(f'trying update again in {UPDATE_RETRY_SECONDS} seconds')
+            time.sleep(UPDATE_RETRY_SECONDS)
+        if succeeded(malek, 'update'):
+            return True
+    return False
+
+
 def run(malek, directory, wait):
     snapshot = wait_for_snapshot(directory, wait)
     if snapshot is None:
@@ -52,7 +68,7 @@ def run(malek, directory, wait):
     if not succeeded(malek, 'import', str(snapshot)):
         log('nothing was matched')
         return 1
-    updated = succeeded(malek, 'update')
+    updated = update(malek)
     matched = succeeded(malek, 'match')
     return 0 if updated and matched else 1
 

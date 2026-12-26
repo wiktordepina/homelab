@@ -47,8 +47,21 @@ malek_ntfy_creds_file: /etc/malek/ntfy.sh
 
 # Outbound. False observes: everything is allowed, and what enforcement would
 # have refused is recorded. The allowlist is built from that record.
-malek_egress_enforce: false
-malek_egress_allowlist: []
+malek_egress_enforce: true
+malek_egress_allowlist:
+  # the feeds
+  - deb.debian.org
+  - security-tracker.debian.org
+  - www.cisa.gov
+  - grype.anchore.io
+  # GitHub's registry. Not all of githubusercontent.com, which serves anyone's
+  # files. lscr.io (linuxserver) hands its images over to it.
+  - ghcr.io
+  - pkg-containers.githubusercontent.com
+  - lscr.io
+  # Docker Hub, whose layers come from more than one host under docker.com
+  - .docker.io
+  - .docker.com
 
 # Inbound. malek listens on nothing.
 malek_ingress_enforce: true

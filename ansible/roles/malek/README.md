@@ -7,7 +7,7 @@ Runs malek once a day on its own LXC: it matches PVE's inventory of the homelab 
 `malek.timer` starts `malek.service` at 08:30 on this host's clock (UTC), after the inventory's longest possible run on PVE. The service runs `malek-daily`, which:
 
 1. waits up to an hour for a snapshot dated today, then imports the newest one;
-2. runs `malek update`;
+2. runs `malek update`, up to three times, five minutes apart: squid keeps answering 503 for a few minutes after a failed DNS lookup;
 3. runs `malek match`, even when `update` failed, because whatever does not depend on the failed feed can still be checked.
 
 It fails if any step failed. Without a snapshot from today, or when the import failed, it stops before `match`: malek would match yesterday's snapshot again and save the answers over yesterday's counts.
@@ -31,7 +31,7 @@ Use `malek-report`, not `malek`: as root, `malek` opens an empty database of roo
 ## The fences
 
 - **Inbound**, a table of the role's own, `inet ingress`: SSH from the usual sources and node_exporter from Prometheus. malek listens on nothing.
-- **Outbound**, the `egress_proxy` role: the service reaches the internet through squid. ntfy is the only LAN destination besides the resolver. With `malek_egress_enforce: false`, everything is allowed and recorded; `malek_egress_allowlist` is built from that record.
+- **Outbound**, the `egress_proxy` role: the service reaches the internet through squid. squid allows only the names in `malek_egress_allowlist`: the feeds and the registries the homelab's images come from. ntfy is the only LAN destination besides the resolver. To see what a new image needs, set `malek_egress_enforce: false` for one run and read squid's log, as the [egress_proxy](../egress_proxy/README.md#observation-then-enforcement) role describes.
 
 An image from a registry that is not on the allowlist cannot be fetched, and fails the run every day until it is added. Registries hand their layers to other hosts, sometimes to several. A domain that belongs to the registry can be allowed with a leading dot. Never allow a shared storage domain that way, because anyone can have a bucket there.
 
