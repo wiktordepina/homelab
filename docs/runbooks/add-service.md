@@ -38,7 +38,7 @@ A new LXC service touches the following layers. All of them belong in one commit
 8. **Persistent data**, if it must outlive the container. Create the dataset on PVE before the first apply (`zfs create zpool/<name> && chown 100000:100000 /zpool/<name>`) and mount it with a `pve_extra` line.
 9. **Version pin watch**, if the role or stack pins a version. Add an entry to `config/patching/upstreams.yaml`, or the weekly drift report will not notice new releases.
 10. **Dashboard**, if the scraped metrics are worth a view. Add a JSON file under the `graphana` role's `files/dashboards/`.
-11. **Image registry**, if a container image comes from a registry no other stack uses. Add its hosts to `malek_egress_allowlist` in the [malek role](../../ansible/roles/malek/README.md#the-fences), or malek's daily run cannot fetch the image and fails every day. This applies once `malek_egress_enforce` is on; until then every host is allowed.
+11. **Image registry**, if a container image comes from a registry no other stack uses. Add its hosts to `malek_egress_allowlist` in the [malek role](../../ansible/roles/malek/README.md#the-fences), or malek's daily run cannot fetch the image and fails every day.
 
 Anything genuinely service-specific that you would need to know later (credentials it needs, manual steps after first apply, idiosyncratic upstream behaviour) is captured either in the role's notes or in the [post-deploy-setup runbook](post-deploy-setup.md).
 

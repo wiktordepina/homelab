@@ -34,10 +34,14 @@ class Daily(unittest.TestCase):
         path.touch()
         return path
 
-    def run_daily(self, failing='', wait=0):
-        """Run against a stand-in malek that records its arguments."""
+    def run_daily(self, failing='', wait=0, failures=99):
+        """Run against a stand-in malek that records its arguments.
+
+        The step named by `failing` fails that many times, then succeeds.
+        """
         malek = self.root / 'malek'
-        malek.write_text(f'#!/bin/sh\necho "$@" >> {self.calls}\n[ "$1" != "{failing}" ]\n')
+        malek.write_text(f'#!/bin/sh\necho "$@" >> {self.calls}\n'
+                         f'[ "$1" != "{failing}" ] || [ "$(grep -c "^$1" {self.calls})" -gt {failures} ]\n')
         malek.chmod(0o755)
         self.output = io.StringIO()
         with contextlib.redirect_stdout(self.output):
@@ -67,8 +71,18 @@ class Daily(unittest.TestCase):
 
     def test_failed_update_still_matches_and_fails(self):
         path = self.snapshot()
-        self.assertEqual(self.run_daily(failing='update'), (1, [f'import {path}', 'update', 'match']))
+        with mock.patch.object(daily.time, 'sleep') as sleep:
+            result = self.run_daily(failing='update')
+        updates = ['update'] * daily.UPDATE_TRIES
+        self.assertEqual(result, (1, [f'import {path}', *updates, 'match']))
+        self.assertEqual(sleep.call_args_list, [mock.call(daily.UPDATE_RETRY_SECONDS)] * (daily.UPDATE_TRIES - 1))
         self.assertIn('update failed (exit 1)', self.output.getvalue())
+
+    def test_update_that_recovers_is_a_success(self):
+        path = self.snapshot()
+        with mock.patch.object(daily.time, 'sleep'):
+            result = self.run_daily(failing='update', failures=1)
+        self.assertEqual(result, (0, [f'import {path}', 'update', 'update', 'match']))
 
     def test_failed_match_fails(self):
         self.snapshot()
