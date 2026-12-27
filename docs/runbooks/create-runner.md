@@ -260,6 +260,8 @@ An apply runner cannot be created the way everything else is, because creating t
 
 The bootstrap is deliberately small. It creates the container on PVE from `config/lxc/<vmid>.yaml`, copies the repository in, and runs the container's own roles on the container itself with `ansible-playbook -c local`. Everything that makes the container a runner (the user, the SSH key and config, the Actions runner, its registration and service) is the [`runner` role](../../ansible/roles/runner/README.md). The laptop never holds a secret: the only credential that passes through it is the registration token, and it goes in on stdin.
 
+It uses the toolbox's Ansible settings (`ansible/.ansible.cfg`) and the `ansible-core` version locked in `runner-toolbox/uv.lock`, installed from PyPI into `/opt/homelab-ansible` on the runner. Upgrading Ansible in the toolbox therefore upgrades it here at the next converge. Only `ansible-core` is installed, so an apply runner's roles can use `ansible.builtin` modules but not collections such as `community.docker`.
+
 It all goes through PVE (`pct create`, `pct push`, `pct exec`), so the laptop only needs to reach PVE, which `./run/pve-ssh` already does. The new container does not have to trust the laptop, and homelab DNS does not have to be up.
 
 PVE also runs a daily read-only inventory probe inside the container with `pct exec`, from the [`homelab_inventory` role](../../ansible/roles/homelab_inventory/README.md). A new runner needs no setup for it.

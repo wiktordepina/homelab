@@ -154,18 +154,41 @@ read -r -d '' CONTAINER_SCRIPT <<'EOF' || true
 set -euo pipefail
 src="$1"
 IFS= read -r RUNNER_REGISTRATION_TOKEN || true
-export RUNNER_REGISTRATION_TOKEN
 printf '%s' "$2" | base64 -d > /tmp/apply-runner.json
 cat > /tmp/apply-runner-vars.yml <<'VARS'
 runner_registration_token: "{{ lookup('env', 'RUNNER_REGISTRATION_TOKEN') }}"
 VARS
 trap 'rm -f /tmp/apply-runner.json /tmp/apply-runner-vars.yml' EXIT
-if ! command -v ansible-playbook >/dev/null; then
-  apt-get update -qq
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ansible-core >/dev/null
-fi
 cd "$src"
-ANSIBLE_ROLES_PATH=ansible/roles ANSIBLE_PYTHON_INTERPRETER=auto_silent ansible-playbook -i localhost, /tmp/apply-runner.json \
+
+# The toolbox's ansible-core at the toolbox's versions, so a role behaves the
+# same here as in every other converge. The constraints file is written last,
+# so an interrupted install is redone.
+venv=/opt/homelab-ansible
+if ! python3 -c 'import ensurepip' 2>/dev/null; then
+  apt-get update -qq
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-venv >/dev/null
+fi
+constraints="$(python3 - <<'LOCKED'
+import tomllib
+with open('runner-toolbox/uv.lock', 'rb') as lock:
+    for package in tomllib.load(lock)['package']:
+        if 'registry' in package['source']:
+            print(f"{package['name']}=={package['version']}")
+LOCKED
+)"
+if [[ "${constraints}" != "$(cat "${venv}/constraints.txt" 2>/dev/null)" ]]; then
+  echo "Installing $(grep '^ansible-core==' <<< "${constraints}")"
+  rm -rf "${venv}"
+  python3 -m venv "${venv}"
+  "${venv}/bin/pip" install -q --disable-pip-version-check \
+    -c <(printf '%s\n' "${constraints}") ansible-core
+  printf '%s\n' "${constraints}" > "${venv}/constraints.txt"
+fi
+
+# Exported only now, so the install above never sees it.
+export RUNNER_REGISTRATION_TOKEN
+ANSIBLE_CONFIG="${src}/ansible/.ansible.cfg" "${venv}/bin/ansible-playbook" -i localhost, /tmp/apply-runner.json \
   -e @/tmp/apply-runner-vars.yml
 EOF
 
