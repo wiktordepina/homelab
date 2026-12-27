@@ -70,6 +70,22 @@ Keys with no name are LiteLLM's own login sessions.
 
 Then send one request with each restricted key. The [ariel page](ariel.md#2-the-quarantine-model-and-its-key-in-litellm) has a command that also checks the key is refused other models.
 
+## Who can connect to the database
+
+Postgres is published on `10.20.1.207:5432`, but `config/docker/litellm/pg_hba.conf` accepts only:
+
+- `llmproxy` from the stack's own network, `10.6.0.0/24`
+- `reporting` from Home Assistant, `10.20.1.206`
+- anyone inside the container, without a password, which is what the `docker exec` commands on this page use
+
+The network's gateway, `10.6.0.1`, is refused although it is in that range. Docker shows it as the client for connections from 207 itself, from other stacks and over IPv6.
+
+A new client needs its own line in that file and a converge of 207. To see refused connections:
+
+```bash
+./run/host-ssh 207 'docker logs --since 1h litellm_db 2>&1 | grep "pg_hba.conf rejects"'
+```
+
 ## Rotating the database password
 
 `LITELLM_DB_PWD` belongs to `llmproxy`, a superuser in the stack's Postgres. Postgres reads it from the environment only when its volume is empty, so the password has to be changed in the database as well as in the secrets store. A converge on its own would lock LiteLLM out.
