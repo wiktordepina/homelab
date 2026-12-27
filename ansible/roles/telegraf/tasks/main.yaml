@@ -1,4 +1,6 @@
 ---
+# The service passes telegraf.d as -config-directory, and Telegraf exits when
+# that directory is missing, so it has to exist even while it is empty.
 - name: Create telegraf directories
   ansible.builtin.file:
     path: "{{ item }}"
@@ -6,7 +8,7 @@
     mode: '0755'
   with_items:
     - /etc/telegraf
-    - /etc/telegraf.d
+    - /etc/telegraf/telegraf.d
     - /var/log/telegraf
     - /tmp/telegraf-download
 
@@ -15,13 +17,13 @@
 # included). Extract into a directory the role owns instead.
 - name: Download binaries
   ansible.builtin.unarchive:
-    src: https://dl.influxdata.com/telegraf/releases/telegraf-1.35.0_linux_amd64.tar.gz
+    src: https://dl.influxdata.com/telegraf/releases/telegraf-1.41.0_linux_amd64.tar.gz
     dest: /tmp/telegraf-download
     remote_src: true
 
 - name: Copy telegraf binaries
   ansible.builtin.copy:
-    src: /tmp/telegraf-download/telegraf-1.35.0/usr/bin/telegraf
+    src: /tmp/telegraf-download/telegraf-1.41.0/usr/bin/telegraf
     dest: /etc/telegraf/telegraf
     remote_src: true
     mode: preserve
