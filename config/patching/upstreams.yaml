@@ -48,6 +48,30 @@ pins:
     source: github
     repo: prometheus/node_exporter
 
+  - name: Prometheus
+    file: ansible/roles/prometheus/tasks/main.yaml
+    pattern: 'prometheus/releases/download/v([0-9.]+)/'
+    source: github
+    repo: prometheus/prometheus
+
+  - name: graphite_exporter
+    file: ansible/roles/graphite_exporter/tasks/main.yaml
+    pattern: 'graphite_exporter/releases/download/v([0-9.]+)/'
+    source: github
+    repo: prometheus/graphite_exporter
+
+  - name: Grafana
+    file: ansible/roles/graphana/tasks/main.yaml
+    pattern: 'release/grafana-([0-9.]+)\.linux'
+    source: github
+    repo: grafana/grafana
+
+  - name: Telegraf
+    file: ansible/roles/telegraf/tasks/main.yaml
+    pattern: 'releases/telegraf-([0-9.]+)_linux'
+    source: github
+    repo: influxdata/telegraf
+
   - name: Signum miner
     file: ansible/roles/signum_miner/vars/main.yaml
     pattern: "signum_miner_version: '([^']+)'"
@@ -71,6 +95,13 @@ pins:
     pattern: 'cockpit_identities_version: ([0-9.]+)'
     source: github
     repo: 45Drives/cockpit-identities
+
+  - name: fj (workstation)
+    file: ansible/roles/claude_workstation/defaults/main.yaml
+    pattern: 'claude_workstation_fj_version: "([^"]+)"'
+    source: forgejo
+    host: https://codeberg.org
+    repo: forgejo-contrib/forgejo-cli
 
   - name: yq (workstation)
     file: ansible/roles/claude_workstation/defaults/main.yaml
@@ -122,6 +153,15 @@ pins:
     repo: library/postgres
     name_filter: '16.'
     tag: '(16\.[0-9]+)'
+
+  # Tags are <date>-<commit>. Capture the date alone: digits in the commit
+  # would be compared as part of the version.
+  - name: SearXNG (ariel)
+    file: ansible/roles/ariel/defaults/main.yaml
+    pattern: 'searxng:([0-9]{4}\.[0-9]+\.[0-9]+)-'
+    source: dockerhub
+    repo: searxng/searxng
+    tag: '([0-9]{4}\.[0-9]+\.[0-9]+)-[0-9a-f]+'
 
   # Change Grype and Syft only with a malek release that was tested with them.
   - name: Grype (malek)
