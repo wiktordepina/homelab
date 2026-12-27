@@ -36,7 +36,6 @@ RUN <<SETUP
     tar -xz --directory /tmp
   cp /tmp/uv-x86_64-unknown-linux-gnu/* /usr/bin/
   uv sync
-  uv run ansible-galaxy collection install community.docker
   # => setup terraform
   git clone https://github.com/tfutils/tfenv.git ~/.tfenv
   ln -s ~/.tfenv/bin/* /usr/local/bin
