@@ -1,7 +1,23 @@
-# Security fixes only: a limit of 0 turns routine version updates off, and
-# does not apply to security updates. `schedule` is required but unused.
 version: 2
 updates:
+  # Every update, not just security fixes: Dependabot raises no security alerts
+  # for actions pinned by SHA. The cooldown leaves time for a compromised
+  # release to be caught, since actions/checkout runs beside the secrets store.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
+
+  # Python gets security fixes only: a limit of 0 turns routine version updates
+  # off, and does not apply to security updates. `schedule` is required but
+  # unused.
   - package-ecosystem: uv
     directory: /runner-toolbox
     schedule:
