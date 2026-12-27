@@ -18,13 +18,13 @@
 
 - name: Download binaries
   ansible.builtin.unarchive:
-    src: https://github.com/prometheus/graphite_exporter/releases/download/v0.16.0/graphite_exporter-0.16.0.linux-amd64.tar.gz
+    src: https://github.com/prometheus/graphite_exporter/releases/download/v0.17.0/graphite_exporter-0.17.0.linux-amd64.tar.gz
     dest: /tmp
     remote_src: true
 
 - name: Copy graphite_exporter binaries
   ansible.builtin.copy:
-    src: /tmp/graphite_exporter-0.16.0.linux-amd64/{{ item }}
+    src: /tmp/graphite_exporter-0.17.0.linux-amd64/{{ item }}
     dest: /etc/graphite_exporter/{{ item }}
     remote_src: true
     mode: preserve
