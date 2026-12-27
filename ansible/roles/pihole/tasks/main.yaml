@@ -22,7 +22,9 @@
 
 - name: Install unbound DNS
   ansible.builtin.package:
-    name: unbound
+    name:
+      - unbound
+      - ca-certificates
     state: present
   notify: Restart unbound
 

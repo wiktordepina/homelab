@@ -40,4 +40,6 @@ ansible:
 
 ## Notes
 
-Pi-hole acts as the primary DNS resolver for the network, blocking ads and tracking domains while forwarding legitimate queries to upstream resolvers.
+Pi-hole acts as the primary DNS resolver for the network, blocking ads and tracking domains while passing the rest to an Unbound on the same host. Unbound forwards them to Quad9 over TLS. There is no fallback: if both Quad9 addresses are out of reach, only cached names resolve.
+
+Quad9 sees every name looked up, and answers NXDOMAIN for domains it considers malicious.
