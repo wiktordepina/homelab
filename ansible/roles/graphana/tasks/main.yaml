@@ -18,13 +18,51 @@
 
 - name: Download binaries
   ansible.builtin.unarchive:
-    src: https://dl.grafana.com/oss/release/grafana-12.1.0.linux-amd64.tar.gz
+    src: "https://dl.grafana.com/oss/release/grafana-{{ graphana_version }}.linux-amd64.tar.gz"
     dest: /tmp
     remote_src: true
 
+- name: Read the installed version
+  ansible.builtin.slurp:
+    src: /etc/graphana/VERSION
+  register: graphana_installed
+  failed_when: false
+
+# Releases move files around, and one left over from an older version can
+# shadow its replacement: a stale core plugin directory stops the bundled
+# plugin of the same name from starting. Clear everything but data/, which
+# holds the database and the installed plugins.
+- name: Clear the previous version
+  when: (graphana_installed.content | default('') | b64decode | trim | regex_replace('^v', '')) != graphana_version
+  block:
+    - name: Check for an existing service
+      ansible.builtin.stat:
+        path: /etc/systemd/system/graphana.service
+      register: graphana_unit
+
+    - name: Stop graphana service
+      ansible.builtin.systemd_service:
+        name: graphana
+        state: stopped
+      when: graphana_unit.stat.exists
+
+    - name: List the installed files
+      ansible.builtin.find:
+        paths: /etc/graphana
+        file_type: any
+        hidden: true
+        excludes: data
+      register: graphana_old_files
+
+    - name: Remove the installed files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ graphana_old_files.files | map(attribute='path') | list + ['/etc/graphana/data/plugins-bundled'] }}"
+
 - name: Copy graphana binaries
   ansible.builtin.copy:
-    src: /tmp/grafana-v12.1.0/
+    src: "/tmp/grafana-{{ graphana_version }}/"
     dest: /etc/graphana/
     remote_src: true
     mode: preserve
@@ -70,6 +108,11 @@
     mode: '0644'
   notify:
     - Restart graphana service
+
+# Without this, the next task would start a new version and the handler would
+# restart it moments later, in the middle of its database migration.
+- name: Restart now if anything changed
+  ansible.builtin.meta: flush_handlers
 
 - name: Enable graphana service
   ansible.builtin.systemd_service:
