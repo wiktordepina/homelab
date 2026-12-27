@@ -61,8 +61,8 @@ pins:
     repo: prometheus/graphite_exporter
 
   - name: Grafana
-    file: ansible/roles/graphana/tasks/main.yaml
-    pattern: 'release/grafana-([0-9.]+)\.linux'
+    file: ansible/roles/graphana/defaults/main.yaml
+    pattern: 'graphana_version: ([0-9.]+)'
     source: github
     repo: grafana/grafana
 

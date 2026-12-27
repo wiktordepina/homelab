@@ -19,7 +19,9 @@ This role installs and configures Grafana for metrics visualization and dashboar
 
 ## Variables
 
-None
+| Variable | Default | Purpose |
+|---|---|---|
+| `graphana_version` | `13.4.1` | Release to install |
 
 ## Dependencies
 
@@ -72,6 +74,18 @@ Provisioned dashboards cannot be saved from the UI (`allowUiUpdates: false`). Th
 ### Removing a dashboard
 
 Deleting the JSON from the repository does not delete it from the host. Remove `/etc/graphana/dashboards/<slug>.json` on 210 as well, and Grafana drops the dashboard on its next poll.
+
+## Upgrading
+
+Change `graphana_version` and converge. When the installed version differs, the role stops Grafana and replaces everything under `/etc/graphana` except `data/`, which holds the database and the installed plugins.
+
+Grafana migrates its database on the first start of a new version, and an older version may not read the result. Take a snapshot on PVE first:
+
+```bash
+zfs snapshot zpool/subvol-210-disk-0@pre-grafana-<version>
+```
+
+To go back, stop Grafana, restore the whole of `/etc/graphana` from the snapshot, start it, and revert the version before the next converge.
 
 ## Notes
 
