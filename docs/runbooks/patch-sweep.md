@@ -175,6 +175,24 @@ cd runner-toolbox && uv lock -P <package>
 
 After merging, a toolbox change takes effect on the next workflow run. A role change needs its hosts converged as in step 4.
 
+### GitHub Actions
+
+The workflows pin each action by commit SHA, with its version in a comment. Dependabot raises one pull request a month for all of them, once a release is 14 days old. Its branch only runs `Lint`, on GitHub's own runners, but once merged `actions/checkout` runs on the apply runner, next to the secrets store. Read the release notes first, and check that each SHA is the one its tag points to:
+
+```bash
+gh api repos/<owner>/<action>/commits/<tag> --jq .sha
+```
+
+GitHub raises no alerts for actions pinned by SHA, so a security fix waits for that pull request too. Check for published advisories during a sweep, and bump the pin by hand if one affects the pinned version:
+
+```bash
+grep -rhoE 'uses: [^. ][^@ ]+@' .github/workflows | sed 's/uses: //; s/@//' | sort -u | while read -r action; do
+  gh api "advisories?ecosystem=actions&affects=${action}" \
+    --jq '.[] | [.severity, .ghsa_id, .vulnerabilities[0].package.name, .vulnerabilities[0].vulnerable_version_range, .vulnerabilities[0].first_patched_version] | @tsv'
+done
+# no output: no advisories
+```
+
 ## 6. Restart debt
 
 "Replaced libs still loaded" means a library was upgraded under running processes: they keep the old copy, security fix or not, until they restart. `reboot-required` on an LXC means the same thing, since LXCs share the PVE kernel.
