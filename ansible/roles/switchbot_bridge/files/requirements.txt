@@ -1,3 +1,6 @@
+# dbus-fast comes from bleak: pinned here because Dependabot only sees packages
+# this file names.
 bleak==0.22.3
+dbus-fast==2.46.4
 paho-mqtt==1.6.1
 PyYAML==6.0.2

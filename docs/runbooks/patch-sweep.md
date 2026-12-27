@@ -146,7 +146,7 @@ Pins and where their upstream lives are listed in `config/patching/upstreams.yam
 
 ### Python dependencies
 
-The drift report does not cover the toolbox's `uv.lock` or the pinned `requirements.txt` files in the roles. Dependabot does: it raises a pull request for each group of security fixes, as configured in `.github/dependabot.yml`. A role that gains a `requirements.txt` needs its directory added there. Dependabot sees only the packages the file names, so pin the indirect ones too.
+The drift report does not cover the toolbox's `uv.lock` or the pinned `requirements.txt` files in the roles. Dependabot does: it raises a pull request for each group of security fixes, as configured in `.github/dependabot.yml`. A role that gains a `requirements.txt` needs its directory added there. Dependabot sees only the packages the file names, so pin the indirect ones too. `./run/lint` installs each file, imports the role's module and fails on any package left unpinned. It does not run the module, so read the release notes of a major version before merging it.
 
 The pull requests also depend on a repository setting that lives only in GitHub. This prints `true` when it is on:
 
