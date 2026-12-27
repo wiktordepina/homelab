@@ -29,6 +29,7 @@ services:
     image: postgres:16.16@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
     restart: always
     container_name: litellm_db
+    command: ["-c", "hba_file=/etc/postgresql/pg_hba.conf"]
     environment:
       POSTGRES_DB: litellm
       POSTGRES_USER: llmproxy
@@ -37,6 +38,7 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -d litellm -U llmproxy"]
       interval: 1s
@@ -71,3 +73,12 @@ services:
 
 volumes:
   postgres_data:
+
+# pg_hba.conf names these addresses, so change both together. The range is
+# outside the ones Docker assigns by itself, so no other stack can take it.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.6.0.0/24
+          gateway: 10.6.0.1
