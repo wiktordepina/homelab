@@ -142,7 +142,7 @@ docker buildx imagetools inspect <image>:<tag> | awk '/^Digest:/{print $2}'
 # sha256:...
 ```
 
-Pins and where their upstream lives are listed in `config/patching/upstreams.yaml`. A pin is only watched once it has an entry there. Prometheus, `graphite_exporter`, ariel's SearXNG image and the workstation's `fj` have none today, so check those by hand.
+Pins and where their upstream lives are listed in `config/patching/upstreams.yaml`. A pin is only watched once it has an entry there.
 
 ### Python dependencies
 
