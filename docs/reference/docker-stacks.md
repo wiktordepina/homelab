@@ -50,8 +50,8 @@ Adding a stack involves two coordinated changes. Either change alone leaves the 
 The next `ansible_lxc <vmid>` on the host LXC picks up the new reference and deploys the stack. There is no separate stacks-only operation.
 
 > [!IMPORTANT]
-> A converge also updates. It re-pulls every image on the host and recreates any stack whose tag has
-> moved, not only the stack you changed. Pin a version or a digest where an unplanned upgrade would hurt.
+> A converge also updates. It re-pulls the images of every `up` stack on the host and recreates any whose
+> tag has moved, not only the stack you changed. Pin a version or a digest where an unplanned upgrade would hurt.
 > A stack whose files changed is restarted as well.
 
 That makes the stack run. A stack with a UI or metrics also needs its DNS record, service catalogue entry and scrape target: see the stack section of [add-service](../runbooks/add-service.md#the-lockstep-for-a-stack-on-a-shared-host).
@@ -63,7 +63,7 @@ A stack reference in a host LXC's `containers:` list carries a desired state. `s
 | State | What a converge does | What stays on the host |
 |---|---|---|
 | `up` | Renders the files, pulls newer images, starts the stack | Everything |
-| `down` | Removes the containers and networks | Named volumes, `/containers/<name>/` |
+| `down` | Removes the containers, networks and images | Named volumes, `/containers/<name>/` |
 | `destroyed` | As `down`, and deletes `/containers/<name>/`, rendered secrets included | Named volumes |
 
 No state deletes named volumes, because they hold the stack's data. When that data is no longer wanted, list the volumes on the host and remove them by name:
