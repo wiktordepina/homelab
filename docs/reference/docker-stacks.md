@@ -54,6 +54,12 @@ The next `ansible_lxc <vmid>` on the host LXC picks up the new reference and dep
 > tag has moved, not only the stack you changed. Pin a version or a digest where an unplanned upgrade would hurt.
 > A stack whose files changed is restarted as well.
 
+Choose the tag by what an unplanned upgrade could cost:
+
+- **A release line** (`2026.12`, `0.14`) for an app whose feature releases can break it or change its data. A converge still brings in fixes, and a new line is a pull request. Add an entry to `config/patching/upstreams.yaml`, or nothing reports the new line.
+- **An exact version, or a digest,** where even a fix should wait for a pull request. It needs an entry too.
+- **`latest` or `stable`** for an app that is easy to replace, once you have checked that the project points the tag at releases. Some build it from unreleased code.
+
 That makes the stack run. A stack with a UI or metrics also needs its DNS record, service catalogue entry and scrape target: see the stack section of [add-service](../runbooks/add-service.md#the-lockstep-for-a-stack-on-a-shared-host).
 
 ## Lifecycle states
