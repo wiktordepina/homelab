@@ -138,6 +138,13 @@ pins:
     repo: qdm12/gluetun
     tag: '^v([0-9]+\.[0-9]+)\.'
 
+  - name: Home Assistant (release line)
+    file: config/docker/homeassistant/docker-compose.yaml
+    pattern: 'home-assistant:([0-9]+\.[0-9]+)'
+    source: github
+    repo: home-assistant/core
+    tag: '^([0-9]+\.[0-9]+)\.'
+
   - name: Terraform (toolbox)
     file: runner-toolbox/Dockerfile
     pattern: 'TERRAFORM_VERSION=([0-9.]+)'
