@@ -10,8 +10,8 @@ This role manages Docker Compose stacks from the `config/docker/` directory. It 
 
 - Copies Docker Compose files to `/containers/<name>/`
 - Manages container state (up, down, destroyed)
-- Prunes unused Docker images
-- Updates container images
+- Removes images no container uses
+- Updates the images of stacks that are `up`
 - Restarts a stack whose configuration files changed
 
 Every file in a stack's directory is rendered as a template on the way to the host, so a stack's own configuration can be generated rather than committed as fixed content. A file whose Jinja is structural, rather than a value inside an otherwise well-formed document, carries a `.j2` suffix that is stripped on render; this keeps the repository's linters from parsing it as the format it will eventually become.
@@ -85,5 +85,6 @@ ansible:
 ## Notes
 
 - Container compose files must exist in `config/docker/<name>/` before running this role
-- The role automatically pulls updated images on each run
-- Unused images are pruned to save disk space
+- Each run pulls newer images for stacks that are `up`, except images pinned by digest
+- Each run first removes every image no container uses, including images that did not come from a stack. The version a run replaces therefore stays on the host until the next run
+- A stack that is `down` loses its image, and downloads it again when it is next `up`

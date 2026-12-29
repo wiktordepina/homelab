@@ -1,16 +1,28 @@
 ---
-- name: Prune images
+# Before the pull, so the version a converge replaces stays on the host, unused,
+# until the next one. Deleting multi-gigabyte images on a busy pool outlasts the
+# module's default timeout of 60 seconds.
+- name: Prune unused images
   community.docker.docker_prune:
     images: true
+    images_filters:
+      dangling: false
+    timeout: 600
 
-- name: Find local images
-  ansible.builtin.command: "docker images --format {% raw %}'{{.Repository}}:{{.Tag}}'{% endraw %}"
-  register: local_images
+- name: Find the images of running stacks
+  ansible.builtin.command: "docker compose -f /containers/{{ item.name }}/docker-compose.yaml config --images"
+  when: item.state == "up"
+  loop: "{{ containers }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: stack_images
+  changed_when: false
 
-# An image pinned by digest lists with the tag <none>. It cannot drift, so
-# there is nothing to re-pull, and pulling "<repo>:<none>" would fail.
+# An image pinned by digest cannot drift, so there is nothing to re-pull.
 - name: Update images
   community.docker.docker_image_pull:
     name: "{{ item }}"
     platform: amd64
-  with_items: "{{ local_images.stdout_lines | reject('search', ':<none>$') | list }}"
+  loop: >-
+    {{ stack_images.results | selectattr('stdout_lines', 'defined')
+       | map(attribute='stdout_lines') | flatten | unique | reject('search', '@') | list }}

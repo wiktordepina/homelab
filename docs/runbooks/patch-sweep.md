@@ -51,7 +51,7 @@ An "apt lists Nd old" note means the daily refresh is not running at all. Conver
 
 ## 4. Converge
 
-A converge runs `base` (`apt upgrade`, autoremove), re-pulls every image the host runs and restarts containers whose image changed, and runs each role's own update step (`pihole -up` on 100). That clears moving-tag images and most of the Other column.
+A converge runs `base` (`apt upgrade`, autoremove), re-pulls the images of its running stacks and restarts containers whose image changed, and runs each role's own update step (`pihole -up` on 100). That clears moving-tag images and most of the Other column.
 
 `base` uses a plain `apt upgrade`, which holds back a package that needs a new dependency or the removal of another. If the Other column still lists packages after a converge, look at what a full upgrade would do before running it:
 
@@ -95,16 +95,9 @@ Converged with care, or not at all:
 - **Apply runners (600-699)** are converged only with `bootstrap/apply-runner converge <vmid>` from a checkout of `origin/main`; see the [create-runner runbook](create-runner.md). The report does not probe them.
 - **Parked guests** (`start_on_boot: false`, today 220) are not probed either. Do not converge one just to patch it, because an apply starts it; it catches up when it is brought back.
 
-Known converge failures:
+A known converge failure:
 
-- **`Prune images` times out** ("Read timed out. (read timeout=60)") on a host with many old layers. The prune carries on and finishes on the host. Dispatch the converge again.
 - **Home Assistant upgraded, remote access still dead.** Nabu Casa cuts off remote access for an HA version named in a security bulletin, and sends an email saying which version to reach. The remote URL then drops the TLS handshake (curl exit 35). Upgrading fixes it; restarting does not.
-
-When a stack moves from a moving tag to a digest pin, remove the old tag on the host after its first converge. Otherwise the converge's image update keeps re-pulling an image nothing runs:
-
-```bash
-./run/host-ssh <vmid> 'docker image rm <image>:<old-tag>'
-```
 
 To go back, stop the guest and roll back its root disk and its own datasets. `zfs rollback` refuses if a newer snapshot exists; do not add `-r` without checking what it would delete:
 
