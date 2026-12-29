@@ -11,6 +11,9 @@
 #          the pin on its line (16.x, not 17 or 16.x-alpine).
 # name_filter: dockerhub only, a substring that narrows the tag listing
 #
+# An image that follows a release line (2026.12, not 2026.12.4) captures the
+# line alone from the upstream tag, so only a new line reads as behind.
+#
 # Images on moving tags (latest, stable, main) need no entry: the report
 # compares their running digest with the registry instead. Pins that only
 # set a first install (the GitHub Actions runner updates itself) stay out,
@@ -127,6 +130,27 @@ pins:
     pattern: 'netalertx:([0-9.]+)'
     source: github
     repo: jokob-sk/NetAlertX
+
+  - name: Gluetun (release line)
+    file: config/docker/arrs/docker-compose.yaml
+    pattern: 'gluetun:v([0-9]+\.[0-9]+)'
+    source: github
+    repo: qdm12/gluetun
+    tag: '^v([0-9]+\.[0-9]+)\.'
+
+  - name: Home Assistant (release line)
+    file: config/docker/homeassistant/docker-compose.yaml
+    pattern: 'home-assistant:([0-9]+\.[0-9]+)'
+    source: github
+    repo: home-assistant/core
+    tag: '^([0-9]+\.[0-9]+)\.'
+
+  - name: Open WebUI (release line)
+    file: config/docker/openwebui/docker-compose.yaml
+    pattern: 'open-webui:([0-9]+\.[0-9]+)'
+    source: github
+    repo: open-webui/open-webui
+    tag: '^v([0-9]+\.[0-9]+)\.'
 
   - name: Terraform (toolbox)
     file: runner-toolbox/Dockerfile

@@ -91,7 +91,7 @@ The dropdown value is `<vmid> - <hostname>`, exactly as in the workflow's option
 
 Converged with care, or not at all:
 
-- **Hosts running moving tags** (for example Open WebUI's `main` on 207, Home Assistant's `stable` on 206, the `latest` stacks on 205) pull whatever upstream has published when converged. Snapshot first and check the service afterwards.
+- **Hosts whose images can move** pull whatever upstream has published when converged: any new version for the `latest` stacks on 205, and fixes within the release line for Home Assistant on 206, Open WebUI on 207 and Gluetun on 205. Snapshot first and check the service afterwards.
 - **Apply runners (600-699)** are converged only with `bootstrap/apply-runner converge <vmid>` from a checkout of `origin/main`; see the [create-runner runbook](create-runner.md). The report does not probe them.
 - **Parked guests** (`start_on_boot: false`, today 220) are not probed either. Do not converge one just to patch it, because an apply starts it; it catches up when it is brought back.
 
@@ -127,6 +127,8 @@ A pinned component moves only when its pin does. For each one behind:
 1. Read the upstream release notes between the pinned and the latest version. A major version, a database migration or a removed feature makes it its own change, with its own plan (Jellyfin's is in [upgrade-jellyfin](upgrade-jellyfin.md)). Check that "latest" is the release line actually run: GitHub's latest release can belong to another track.
 2. On a topic branch, bump the pin and anything pinned with it (a checksum, a URL). One commit per component.
 3. Lint, open a PR, merge, then converge the hosts that use it as in step 4.
+
+Images that follow a release line show up here only when a new line is out. Bump those in the same sweep, because upstream may stop fixing the old line, security fixes included. Home Assistant starts a new line every month.
 
 For a rebuilt tag (`tag rebuilt upstream`) the version stays the same and only the digest moves. A converge does not clear that row. Get the new digest with:
 
