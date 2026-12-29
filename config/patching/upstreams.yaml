@@ -145,6 +145,13 @@ pins:
     repo: home-assistant/core
     tag: '^([0-9]+\.[0-9]+)\.'
 
+  - name: Open WebUI (release line)
+    file: config/docker/openwebui/docker-compose.yaml
+    pattern: 'open-webui:([0-9]+\.[0-9]+)'
+    source: github
+    repo: open-webui/open-webui
+    tag: '^v([0-9]+\.[0-9]+)\.'
+
   - name: Terraform (toolbox)
     file: runner-toolbox/Dockerfile
     pattern: 'TERRAFORM_VERSION=([0-9.]+)'

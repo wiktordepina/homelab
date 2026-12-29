@@ -2,7 +2,7 @@
 services:
   openwebui:
     restart: unless-stopped
-    image: ghcr.io/open-webui/open-webui:main
+    image: ghcr.io/open-webui/open-webui:0.14
     container_name: openwebui
     environment:
       CORS_ALLOW_ORIGIN: https://localai.homelab.matagoth.com
