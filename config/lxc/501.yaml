@@ -2,6 +2,7 @@
 description: >-
   Forgejo Actions runner, first of two identical lanes. Runs CI jobs for the
   repositories on 216.
+runbook: docs/runbooks/create-runner.md
 
 terraform:
   vmid: 501

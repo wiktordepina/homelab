@@ -11,7 +11,7 @@ A VM file has a `description` and two top-level sections:
 - A **provisioning** section, consumed by Terraform, declaring how the VM is shaped on Proxmox.
 - A **configuration** section, consumed by Ansible, declaring the roles to apply once the VM is running.
 
-`description` becomes the VM's note in the Proxmox UI, written at the end of `ansible_vm`; it works as it does [for an LXC](lxc-schema.md#description). The keys of the two sections are `terraform:` and `ansible:`. There is no `pve_extra:` analogue as there is for LXCs: VMs do not need an escape hatch into raw Proxmox config because the structured fields cover the cases where one would be reached for (USB pass-through, extra NICs). A second disk is not supported yet and needs a change to the module.
+`description` becomes the VM's note in the Proxmox UI, written at the end of `ansible_vm`; it and the optional `warning` and `runbook` work as they do [for an LXC](lxc-schema.md#description). The keys of the two sections are `terraform:` and `ansible:`. There is no `pve_extra:` analogue as there is for LXCs: VMs do not need an escape hatch into raw Proxmox config because the structured fields cover the cases where one would be reached for (USB pass-through, extra NICs). A second disk is not supported yet and needs a change to the module.
 
 ## Provisioning fields
 

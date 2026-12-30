@@ -3,6 +3,7 @@ description: >-
   The reverse proxy. Terminates TLS for every `homelab.matagoth.com` name
   and forwards to the service behind it. Also renews the wildcard
   certificate.
+runbook: docs/runbooks/rotate-wildcard-cert.md
 
 terraform:
   vmid: 110

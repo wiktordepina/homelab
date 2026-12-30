@@ -7,6 +7,7 @@ run them through ./run/lint, or inside the toolbox from the repository root:
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -55,8 +56,8 @@ class Note(unittest.TestCase):
   def test_plain_guest_has_no_empty_sections(self):
     note = proxmox_note.build_note('vm', '99', guest(), SERVICES)
     self.assertEqual(note.split('\n\n')[:2], ['## example', 'What it is for.'])
-    self.assertNotIn('**Services**', note)
-    self.assertNotIn('**Stacks:**', note)
+    for absent in ('|', '>', 'Set up by', 'Runbook'):
+      self.assertNotIn(absent, note)
     self.assertIn('/blob/main/config/vm/99.yaml)', note)
 
   def test_services_and_running_stacks(self):
@@ -67,18 +68,58 @@ class Note(unittest.TestCase):
     ]}}
     note = proxmox_note.build_note(
       'lxc', '100', guest('10.20.1.1', roles=['base', containers]), SERVICES)
-    self.assertIn('- [Pi-hole](https://pihole.homelab.matagoth.com): DNS', note)
-    self.assertIn('**Stacks:** `one`, `three`', note)
+    self.assertIn(
+      '| Service | What it does |\n| --- | --- |\n'
+      '| [Pi-hole](https://pihole.homelab.matagoth.com) | DNS |', note)
+    self.assertIn('config/docker/one/docker-compose.yaml), [`three`](', note)
+    self.assertNotIn('`two`', note)
+
+  def test_own_roles_are_linked_when_there_are_no_stacks(self):
+    note = proxmox_note.build_note(
+      'lxc', '99', guest(roles=['base', 'alpha', {'role': 'beta', 'vars': {}}]), SERVICES)
+    self.assertIn('ansible/roles/alpha/README.md), [`beta`](', note)
+    self.assertNotIn('roles/base', note)
+
+  def test_only_host_directories_count_as_data(self):
+    self.assertEqual(
+      proxmox_note.data_mounts([
+        {'mp0': '/zpool/a,mp=/mnt/a,backup=0'},
+        {'mp1': '/zpool/b,mp=/mnt/b,ro=1'},
+        {'mp2': 'local-zpool:vm-1-disk-1,mp=/mnt/c'},
+        {'dev0': '/dev/nvidia0,gid=44'},
+        {'lxc.mount.entry': '/dev/net dev/net none bind,create=dir'},
+      ]),
+      [('/zpool/a', '/mnt/a'), ('/zpool/b', '/mnt/b')])
+
+  def test_warning_stays_in_one_quote(self):
+    conf = {**guest(), 'warning': 'First.\n\nSecond.\n'}
+    self.assertIn(
+      '\n\n> ⚠️ First.\n>\n> Second.\n\n', proxmox_note.build_note('lxc', '99', conf, SERVICES))
+
+  def test_pipes_do_not_split_a_cell(self):
+    self.assertTrue(proxmox_note.table(('h',), [('a|b',)]).endswith('| a\\|b |'))
 
   def test_title_falls_back_to_the_name(self):
     note = proxmox_note.build_note('lxc', '110', guest('10.20.1.110'), SERVICES)
-    self.assertIn('- [n8n](', note)
+    self.assertIn('| [n8n](', note)
 
   def test_no_description_means_no_play(self):
     for description in (None, '', '  \n'):
       with self.subTest(description=description):
         self.assertEqual(
           proxmox_note.note_plays('lxc', '99', guest(description=description)), [])
+
+
+class RealGuests(unittest.TestCase):
+  def test_every_repository_link_resolves(self):
+    services = proxmox_note.load_services(REPO / 'config' / 'services.yaml')
+    for kind in ('lxc', 'vm'):
+      for config in sorted((REPO / 'config' / kind).glob('*.yaml')):
+        conf = yaml.YAML(typ='safe').load(config.read_text())
+        note = proxmox_note.build_note(kind, config.stem, conf, services)
+        for path in re.findall(re.escape(proxmox_note.REPO_URL) + r'/([^)]+)', note):
+          with self.subTest(config=config.name, path=path):
+            self.assertTrue((REPO / path).is_file())
 
 
 class Renderers(unittest.TestCase):

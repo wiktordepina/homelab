@@ -1,6 +1,7 @@
 ---
 description: >-
   Network presence scanning and new-device alerts.
+runbook: docs/runbooks/post-deploy/netalertx.md
 
 terraform:
   vmid: 213

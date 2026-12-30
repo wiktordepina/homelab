@@ -10,10 +10,9 @@ description: >-
   General-purpose VM for small services, and for workloads that need a
   kernel of their own. Runs the SwitchBot, FoxESS and Signum bridges to
   MQTT, and the smart-meter importer for Home Assistant.
-
-
-  The Bluetooth adapter for the SwitchBot sensors is passed through from the
-  host.
+warning: >-
+  The SwitchBot sensors need the Bluetooth adapter plugged into the Proxmox
+  host. Plug it in before an apply.
 
 terraform:
   vmid: 214

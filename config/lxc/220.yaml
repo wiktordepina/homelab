@@ -5,9 +5,9 @@
 description: >-
   Keeps the FINAL FANTASY XIV character snapshots sent by the Dalamud
   exporter plugin, and serves them back to readers.
-
-
+warning: >-
   Parked while nobody plays, so it is normally stopped. An apply starts it.
+runbook: docs/runbooks/post-deploy/moebius.md
 
 terraform:
   vmid: 220

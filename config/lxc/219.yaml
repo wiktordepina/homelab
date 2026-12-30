@@ -7,6 +7,7 @@
 description: >-
   Reads the web for the workstation's agents. It searches and fetches pages,
   and answers questions about them without handing over the raw content.
+runbook: docs/runbooks/post-deploy/ariel.md
 
 terraform:
   vmid: 219

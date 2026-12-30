@@ -4,6 +4,8 @@ Shared by render_lxc_playbook and render_vm_playbook. The note is Markdown,
 which the Proxmox UI renders in the guest's Notes panel.
 """
 
+import re
+from pathlib import PurePosixPath
 from urllib.parse import urlsplit
 
 import ruamel.yaml as yaml
@@ -12,6 +14,9 @@ PVE_HOST = '192.168.200.100'
 PVE_NODE = 'pve'
 SERVICE_DOMAIN = 'homelab.matagoth.com'
 REPO_URL = 'https://github.com/wiktordepina/homelab/blob/main'
+
+# Roles that many guests share, which say nothing about what this one is for.
+SHARED_ROLES = {'base', 'docker', 'node_exporter', 'service_catalogue'}
 
 # Per guest kind: the config directory, the pvesh path segment, the CLI.
 KINDS = {
@@ -43,6 +48,42 @@ def running_stacks(roles):
   ]
 
 
+def data_mounts(pve_extra):
+  """Host directories mounted into the guest, as (host path, guest path) pairs."""
+  mounts = []
+  for entry in pve_extra or []:
+    for key, value in entry.items():
+      source, *options = str(value).split(',')
+      target = dict(option.split('=', 1) for option in options if '=' in option).get('mp')
+      if re.fullmatch(r'mp\d+', key) and source.startswith('/') and target:
+        mounts.append((source, target))
+  return mounts
+
+
+def setup_links(roles):
+  """Links to what sets the guest up: its running stacks, else its own roles."""
+  stacks = running_stacks(roles)
+  if stacks:
+    return [
+      repo_link(f'`{stack}`', f'config/docker/{stack}/docker-compose.yaml') for stack in stacks
+    ]
+  names = [role if isinstance(role, str) else role.get('role') for role in roles or []]
+  return [
+    repo_link(f'`{name}`', f'ansible/roles/{name}/README.md')
+    for name in names if name not in SHARED_ROLES
+  ]
+
+
+def repo_link(text, path):
+  return f'[{text}]({REPO_URL}/{path})'
+
+
+def table(header, rows):
+  lines = [header, ('---',) * len(header), *rows]
+  return '\n'.join(
+    '| ' + ' | '.join(cell.replace('|', '\\|') for cell in line) + ' |' for line in lines)
+
+
 def build_note(kind, vmid, conf, services):
   """The note's Markdown, or None when the guest has no description."""
   description = (conf.get('description') or '').strip()
@@ -50,22 +91,39 @@ def build_note(kind, vmid, conf, services):
     return None
 
   ip = conf['terraform']['ip_address'].split('/')[0]
+  roles = conf.get('ansible', {}).get('roles')
   blocks = [f"## {conf['terraform']['hostname']}", description]
 
-  links = [
-    f"- [{service.get('title', service['name'])}](https://{service['name']}.{SERVICE_DOMAIN}): "
-    f"{service['description']}"
-    for service in guest_services(services, ip)
-  ]
-  if links:
-    blocks.append('\n'.join(['**Services**', '', *links]))
+  warning = (conf.get('warning') or '').strip()
+  if warning:
+    blocks.append('\n'.join(f'> {line}'.rstrip() for line in f'⚠️ {warning}'.split('\n')))
 
-  stacks = running_stacks(conf.get('ansible', {}).get('roles'))
-  if stacks:
-    blocks.append('**Stacks:** ' + ', '.join(f'`{stack}`' for stack in stacks))
+  proxied = guest_services(services, ip)
+  if proxied:
+    blocks.append(table(('Service', 'What it does'), [
+      (f"[{service.get('title', service['name'])}](https://{service['name']}.{SERVICE_DOMAIN})",
+       service['description'])
+      for service in proxied
+    ]))
+
+  mounts = data_mounts(conf.get('pve_extra'))
+  if mounts:
+    blocks.append(table(('Data kept outside the guest', 'Mounted at'), [
+      (f'`{source}`', f'`{target}`') for source, target in mounts
+    ]))
+
+  links = []
+  setup = setup_links(roles)
+  if setup:
+    links.append('**Set up by:** ' + ', '.join(setup))
+  runbook = conf.get('runbook')
+  if runbook:
+    links.append('**Runbook:** ' + repo_link(PurePosixPath(runbook).stem, runbook))
+  if links:
+    blocks.append(' · '.join(links))
 
   path = f'{KINDS[kind][0]}/{vmid}.yaml'
-  blocks.append(f'*Written from [{path}]({REPO_URL}/{path}). Edits made here are overwritten.*')
+  blocks.append(f'*Written from {repo_link(path, path)}. Edits made here are overwritten.*')
   return '\n\n'.join(blocks)
 
 

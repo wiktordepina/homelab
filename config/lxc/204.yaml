@@ -2,6 +2,10 @@
 description: >-
   Media server for films and television, with hardware transcoding on the
   host's NVIDIA GPU.
+warning: >-
+  A major version upgrade runs one-way database migrations. Follow the
+  runbook.
+runbook: docs/runbooks/upgrade-jellyfin.md
 
 terraform:
   vmid: 204
