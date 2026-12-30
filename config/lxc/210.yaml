@@ -1,4 +1,8 @@
 ---
+description: >-
+  Metrics: Prometheus collects them, Grafana draws them, and the Graphite
+  exporter takes in the ones pushed to it.
+
 terraform:
   vmid: 210
   hostname: prometheus

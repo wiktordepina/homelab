@@ -1,4 +1,9 @@
 ---
+description: >-
+  Cloudflare Tunnel client, the way in for anything published to the
+  internet. Its routes are managed in the Cloudflare dashboard, not in the
+  repository.
+
 terraform:
   vmid: 208
   hostname: cloudflared

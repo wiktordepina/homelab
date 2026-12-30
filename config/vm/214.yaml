@@ -6,6 +6,15 @@
 # the same bill (kernel modules, Bluetooth, USB pass-through) land here too;
 # vm-02 is the obvious extension once vm-01 is full or a workload genuinely
 # wants its own host.
+description: >-
+  General-purpose VM for small services, and for workloads that need a
+  kernel of their own. Runs the SwitchBot, FoxESS and Signum bridges to
+  MQTT, and the smart-meter importer for Home Assistant.
+
+
+  The Bluetooth adapter for the SwitchBot sensors is passed through from the
+  host.
+
 terraform:
   vmid: 214
   hostname: vm-01

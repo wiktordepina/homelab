@@ -6,15 +6,18 @@ This document describes the schema. For the rationale behind the model, see [con
 
 ## Top-level shape
 
-A container file has up to three top-level sections:
+A container file has a `description` and up to three top-level sections:
 
 - A **provisioning** section, consumed by Terraform, declaring how the container is shaped on Proxmox.
 - An optional **hypervisor extras** section, written to the Proxmox host by Ansible before it configures the container, used for per-container Proxmox configuration that is not exposed through the standard provisioning fields (mount point lines, cgroup device permissions, kernel-level entries).
 - A **configuration** section, consumed by Ansible, declaring the roles to apply once the container is running.
 
-The three top-level keys are `terraform:`, `pve_extra:`, and `ansible:`. Both `terraform:` and `ansible:` must be present: the playbook renderer, and therefore lint, fails without the second.
+The keys of the three sections are `terraform:`, `pve_extra:`, and `ansible:`. Both `terraform:` and `ansible:` must be present: the playbook renderer, and therefore lint, fails without the second.
 
 ```yaml
+description: >-            # The container's note in the Proxmox UI
+  What this container is for.
+
 terraform:                 # Terraform: shape on Proxmox
   vmid: 254
   hostname: example
@@ -32,6 +35,18 @@ ansible:                   # Ansible, in the container
       vars:
         example_token: "{{ lookup('ansible.builtin.env', 'EXAMPLE_TOKEN') }}"
 ```
+
+## Description
+
+`description` says what the container is for, in a sentence or two. It becomes the container's note in the Proxmox UI, which renders Markdown. The toolbox adds the rest of the note from what the repository already knows: links to the services whose `upstream` in the [service catalogue](service-catalogue.md) is this container's address, the stacks that are `up`, and a link to the file.
+
+- The note is written on the Proxmox host at the end of `ansible_lxc`, and only when it differs. It never restarts the container, and if it cannot be written the job fails after the container has converged.
+- Edits made in the UI are overwritten by the next converge. A catalogue change reaches the note at the next converge too.
+- Terraform ignores the field, so an apply does not clear the note. A rebuilt container gets its note back when it converges.
+- The repository is public. Leave out security weaknesses, where credentials live and personal details.
+- In a folded block (`>-`), a new paragraph takes two blank lines. One blank line is only a line break.
+
+Lint fails when a file has no `description`. For apply runners the field is required but not written to Proxmox, because `bootstrap/apply-runner` does not write notes.
 
 ## Provisioning fields
 

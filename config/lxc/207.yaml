@@ -1,4 +1,8 @@
 ---
+description: >-
+  Chat interface and model gateway. Open WebUI is for people; LiteLLM is the
+  API that other hosts use to reach models.
+
 terraform:
   vmid: 207
   hostname: localai

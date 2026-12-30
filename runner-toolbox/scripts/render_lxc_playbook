@@ -14,7 +14,8 @@ The script performs the following steps:
 3. Constructs an Ansible playbook for applying PVE extra configuration options if they are present.
 4. Constructs an Ansible playbook for the LXC container using the extracted roles and tasks.
 5. Combines the PVE extra configuration playbook and the LXC container playbook if PVE extra configuration options are present.
-6. Outputs the final playbook to stdout in YAML format.
+6. Appends a play that writes the container's Proxmox note, if the file has a `description`.
+7. Outputs the final playbook to stdout in YAML format.
 
 A `wait_for_connection` pre-task is always emitted because `terraform apply`
 returns as soon as Proxmox reports the container created, several seconds
@@ -34,6 +35,8 @@ Example:
 
 import sys
 import ruamel.yaml as yaml
+
+from proxmox_note import note_plays
 
 vmid = sys.argv[1]
 
@@ -115,5 +118,6 @@ if ansible_tasks:
   playbook.update({'tasks': ansible_tasks})
 
 full_playbook = [pve_options_playbook, playbook] if pve_extra else [playbook]
+full_playbook += note_plays('lxc', vmid, lxc_conf)
 
 yml.dump(full_playbook, sys.stdout)

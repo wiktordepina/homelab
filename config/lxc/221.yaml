@@ -1,7 +1,8 @@
 ---
-# malek: matches the daily inventory against public vulnerability data. A timer
-# and nothing listening; it reads the snapshots, never a guest. See the malek
-# role README.
+description: >-
+  Matches the daily inventory of the homelab against public vulnerability
+  data. Runs once a day from a timer; nothing listens.
+
 terraform:
   vmid: 221
   hostname: malek

@@ -1,4 +1,7 @@
 ---
+description: >-
+  Push notifications from hosts and workflows.
+
 terraform:
   vmid: 202
   hostname: ntfy

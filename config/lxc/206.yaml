@@ -1,4 +1,7 @@
 ---
+description: >-
+  Home automation, energy tracking and sensors.
+
 terraform:
   vmid: 206
   hostname: homeassistant

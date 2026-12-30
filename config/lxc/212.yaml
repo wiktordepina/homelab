@@ -1,4 +1,7 @@
 ---
+description: >-
+  Mosquitto, the MQTT broker between the bridges on 214 and Home Assistant.
+
 terraform:
   vmid: 212
   hostname: mosquitto

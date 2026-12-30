@@ -1,4 +1,8 @@
 ---
+description: >-
+  BIND9, authoritative for the internal zone `home.matagoth.com`. Terraform
+  writes the records.
+
 terraform:
   vmid: 201
   hostname: bind9

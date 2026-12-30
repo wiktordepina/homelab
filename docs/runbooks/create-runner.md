@@ -293,6 +293,10 @@ PVE also runs a daily read-only inventory probe inside the container with `pct e
 
 ```yaml
 ---
+description: >-
+  GitHub Actions apply runner. Built and converged by
+  `bootstrap/apply-runner`, never by the LXC workflow.
+
 terraform:
   vmid: 600
   hostname: github-runner

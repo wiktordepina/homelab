@@ -1,4 +1,9 @@
 ---
+description: >-
+  The reverse proxy. Terminates TLS for every `homelab.matagoth.com` name
+  and forwards to the service behind it. Also renews the wildcard
+  certificate.
+
 terraform:
   vmid: 110
   hostname: nginx

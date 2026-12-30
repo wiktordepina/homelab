@@ -65,7 +65,9 @@ resource "proxmox_lxc" "container" {
   # No root password is set: access is by the seeded SSH keys and `pct enter`.
   # Containers created before this had one, and the provider marks `password`
   # ForceNew, so without this every existing container would be replaced.
+  #
+  # The description is the Proxmox note, which Ansible writes.
   lifecycle {
-    ignore_changes = [password]
+    ignore_changes = [password, description]
   }
 }

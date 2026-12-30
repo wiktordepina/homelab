@@ -1,4 +1,7 @@
 ---
+description: >-
+  Network presence scanning and new-device alerts.
+
 terraform:
   vmid: 213
   hostname: netalertx

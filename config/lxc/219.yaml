@@ -4,6 +4,10 @@
 # hostile pages, so the host has the open web through squid and nothing on the
 # LAN but LiteLLM, and holds no secrets beyond its capped LiteLLM and Brave
 # Search API keys. See the ariel role README.
+description: >-
+  Reads the web for the workstation's agents. It searches and fetches pages,
+  and answers questions about them without handing over the raw content.
+
 terraform:
   vmid: 219
   hostname: ariel

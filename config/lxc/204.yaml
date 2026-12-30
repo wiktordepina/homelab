@@ -1,4 +1,8 @@
 ---
+description: >-
+  Media server for films and television, with hardware transcoding on the
+  host's NVIDIA GPU.
+
 terraform:
   vmid: 204
   hostname: jellyfin

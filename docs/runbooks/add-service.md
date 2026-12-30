@@ -28,7 +28,7 @@ A new LXC service touches the following layers. All of them belong in one commit
 | CI | `homelab_iac.yml` matrix, `_lxc.yml` dropdown | always | nothing to apply |
 | Secrets | `/zpool/secrets/<name>.sh` on PVE | needs credentials | nothing, but set before the first dispatch of `<vmid>` |
 
-1. **Container declaration.** Add `config/lxc/<vmid>.yaml`, declaring the provisioning fields under `terraform:` and the Ansible roles under `ansible:` that should configure the container. The schema is in [reference/lxc-schema](../reference/lxc-schema.md).
+1. **Container declaration.** Add `config/lxc/<vmid>.yaml`, with a `description` for the Proxmox UI (lint requires it), the provisioning fields under `terraform:` and the Ansible roles under `ansible:` that should configure the container. The schema is in [reference/lxc-schema](../reference/lxc-schema.md).
 2. **Configuration role, if needed.** If no existing role fits, add one under `ansible/roles/<name>/`, following the standard role layout (`tasks/`, `handlers/`, `vars/`, `defaults/`, `templates/`, `files/`, `README.md`). Most services do not need a new role; they reuse `base`, the container runtime (`docker`), and a service-specific or generic role.
 3. **Internal DNS record.** Add an `A` record under `terraform/dns/services.tf` mapping `<hostname>.home.matagoth.com` to `10.20.1.<vmid>`. Without this, no other container can resolve the service by name.
 4. **Service catalogue entry**, if the service has a browser UI. Add one entry to `config/services.yaml`. That single entry produces the public zone record, the proxy server block, and the tile on the index dashboard; there is no second or third place to edit. The schema is in [reference/service-catalogue](../reference/service-catalogue.md); see [concepts/reverse-proxy](../concepts/reverse-proxy.md) for what the proxy expects of a backend and which classes of service have known footguns.
@@ -46,7 +46,7 @@ Anything genuinely service-specific that you would need to know later (credentia
 
 A VM service touches the same layers as an LXC. The structural difference is that the declaration lives under `config/vm/<vmid>.yaml`.
 
-1. **VM declaration.** Add `config/vm/<vmid>.yaml`. Schema and field reference: [reference/vm-schema](../reference/vm-schema.md). USB pass-through, when needed, is declared as a list under `usb_passthrough:`, no host-side cgroup or bind-mount setup required.
+1. **VM declaration.** Add `config/vm/<vmid>.yaml`, with a `description` as for an LXC. Schema and field reference: [reference/vm-schema](../reference/vm-schema.md). USB pass-through, when needed, is declared as a list under `usb_passthrough:`, no host-side cgroup or bind-mount setup required.
 2. **Configuration role, if needed.** Roles target the VM over SSH on the same `10.20.1.<vmid>` address as for LXCs; an Ansible role written for an LXC works inside a VM unchanged unless it relies on LXC-specific kernel behaviour.
 3. **Internal DNS, service catalogue, monitoring scrape, secrets.** Identical to the LXC procedure; the kind of guest is invisible to these layers.
 4. **CI matrix and dispatch dropdown.** Add the VMID under the `DeployVMs` job in `.github/workflows/homelab_iac.yml` (separate matrix from `DeployLXCs`), and add an `<vmid> - <hostname>` entry to `workflow_dispatch.vmid.options` in `.github/workflows/_vm.yml`. Lint enforces 1:1 between the per-VMID YAML files and the dropdown.
@@ -141,6 +141,9 @@ Adding a hypothetical `myservice` with a docker-compose stack and a browser UI p
 
 ```yaml
 ---
+description: >-
+  What myservice is for.
+
 terraform:
   vmid: <vmid>
   hostname: myservice

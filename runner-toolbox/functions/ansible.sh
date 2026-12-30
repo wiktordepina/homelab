@@ -41,6 +41,7 @@ run_ansible_pve() {
 # Description:
 #   Mirror of run_ansible_lxc, targeting config/vm/<vmid>.yaml. Renders the
 #   playbook via render_vm_playbook and applies it over SSH on the VM's IP.
+#   The PVE host is in the inventory for the play that writes the VM's note.
 #
 # Usage:
 #   run_ansible_vm <vmid>
@@ -60,7 +61,7 @@ run_ansible_vm() {
   render_vm_playbook "${vmid}" > playbook.yaml
   trap 'rm -rf /build/playbook.yaml' EXIT
 
-  ansible-playbook -i "${vm_ip}," playbook.yaml
+  ansible-playbook -i "192.168.200.100,${vm_ip}," playbook.yaml
 }
 
 # run_ansible_external_host - Run Ansible against an external (non-LXC) host.

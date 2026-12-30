@@ -4,7 +4,8 @@
 #
 # Description:
 #   Runs terraform fmt + validate, yamllint, and ansible-lint against the
-#   working tree, and checks that each role's Python requirements install.
+#   working tree, checks that each role's Python requirements install, and
+#   runs the toolbox's own unit tests.
 #   Its only network use is downloading Terraform providers and those Python
 #   packages. It mounts no secrets and touches no remote state.
 #
@@ -371,6 +372,29 @@ then
   ok 'service catalogue'
 else
   fail 'service catalogue'
+fi
+
+# Each guest's `description` becomes its note in the Proxmox UI. The renderers
+# tolerate a missing one, so nothing else would notice.
+section 'guest descriptions'
+descriptions_missing=0
+for cfg in config/lxc/*.yaml config/vm/*.yaml; do
+  if ! yq -e '.description | type == "string" and test("\\S")' "${cfg}" > /dev/null; then
+    printf '  %s: no description\n' "${cfg}"
+    descriptions_missing=1
+  fi
+done
+if [ "${descriptions_missing}" -eq 0 ]; then
+  ok 'guest descriptions'
+else
+  fail 'guest descriptions'
+fi
+
+section 'toolbox unit tests'
+if PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s runner-toolbox/tests; then
+  ok 'toolbox unit tests'
+else
+  fail 'toolbox unit tests'
 fi
 
 # ─── docker stack templates ─────────────────────────────────────
