@@ -15,7 +15,8 @@ from pathlib import Path
 
 import ruamel.yaml as yaml
 
-SCRIPTS = Path(__file__).parent.parent / 'scripts'
+REPO = Path(__file__).resolve().parents[2]
+SCRIPTS = REPO / 'runner-toolbox' / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 
 import proxmox_note  # noqa: E402
@@ -74,7 +75,24 @@ class Note(unittest.TestCase):
     self.assertIn('- [n8n](', note)
 
   def test_no_description_means_no_play(self):
-    self.assertEqual(proxmox_note.note_plays('lxc', '99', guest(description=None)), [])
+    for description in (None, '', '  \n'):
+      with self.subTest(description=description):
+        self.assertEqual(
+          proxmox_note.note_plays('lxc', '99', guest(description=description)), [])
+
+
+class Renderers(unittest.TestCase):
+  def test_note_is_the_last_play(self):
+    for kind in ('lxc', 'vm'):
+      config = min((REPO / 'config' / kind).glob('*.yaml'))
+      with self.subTest(config=config.name):
+        rendered = subprocess.run(
+          [sys.executable, str(SCRIPTS / f'render_{kind}_playbook'), config.stem],
+          cwd=REPO, capture_output=True, text=True, check=True).stdout
+        plays = yaml.YAML().load(rendered)
+        self.assertEqual(
+          [play['name'] for play in plays][-2:],
+          [f'{kind.upper()} {config.stem}', f'Proxmox note for {config.stem}'])
 
 
 class Play(unittest.TestCase):

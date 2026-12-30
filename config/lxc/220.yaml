@@ -1,4 +1,7 @@
 ---
+# moebius: keeps the character snapshots the ffxiv exporter plugin sends, and
+# serves them back to readers. One static binary under systemd, reached only
+# through the reverse proxy. See the moebius role README.
 description: >-
   Keeps the FINAL FANTASY XIV character snapshots sent by the Dalamud
   exporter plugin, and serves them back to readers.

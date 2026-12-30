@@ -109,6 +109,5 @@ def note_play(kind, vmid, note):
 def note_plays(kind, vmid, conf):
   """The plays to append after the guest's own, so that a note that cannot be
   written never stops the guest from converging."""
-  if not conf.get('description'):
-    return []
-  return [note_play(kind, vmid, build_note(kind, vmid, conf, load_services()))]
+  note = build_note(kind, vmid, conf, load_services())
+  return [note_play(kind, vmid, note)] if note else []
