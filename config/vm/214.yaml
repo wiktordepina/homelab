@@ -2,10 +2,10 @@
 # General-purpose VM #1. Hosts workloads that need a real kernel rather than
 # an LXC's shared one: the SwitchBot BLE to MQTT bridge has to live in a VM
 # because the kernel scopes AF_BLUETOOTH to init_net and the host kernel is
-# intentionally minimal. The other bridges have no such need. Additional small services that fit
-# the same bill (kernel modules, Bluetooth, USB pass-through) land here too;
-# vm-02 is the obvious extension once vm-01 is full or a workload genuinely
-# wants its own host.
+# intentionally minimal. The other bridges have no such need. Additional small
+# services that fit the same bill (kernel modules, Bluetooth, USB
+# pass-through) land here too; vm-02 is the obvious extension once vm-01 is
+# full or a workload genuinely wants its own host.
 description: >-
   General-purpose VM for small services, and for workloads that need a
   kernel of their own. Runs the SwitchBot, FoxESS and Signum bridges to
