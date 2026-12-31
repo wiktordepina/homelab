@@ -1,4 +1,8 @@
 ---
+description: >-
+  Home automation, energy tracking and sensors.
+runbook: docs/runbooks/post-deploy/home-assistant.md
+
 terraform:
   vmid: 206
   hostname: homeassistant

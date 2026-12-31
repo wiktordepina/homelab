@@ -1,4 +1,9 @@
 ---
+description: >-
+  Shared Docker host for the small stacks that do not need a container of
+  their own: the dashboard and the media acquisition stack.
+runbook: docs/runbooks/post-deploy/arr-stack.md
+
 terraform:
   vmid: 205
   hostname: dockerhost

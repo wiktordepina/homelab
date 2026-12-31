@@ -1,4 +1,8 @@
 ---
+description: >-
+  Signum miner, reading the plot disks mounted from the host. Its pool and
+  account stats reach Home Assistant through the bridge on 214.
+
 terraform:
   vmid: 209
   hostname: signumminer

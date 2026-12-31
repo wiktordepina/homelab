@@ -1,4 +1,7 @@
 ---
+description: >-
+  Workflow automation and integrations.
+
 terraform:
   vmid: 211
   hostname: n8n

@@ -1,4 +1,8 @@
 ---
+description: >-
+  Forgejo: private Git hosting and CI. Jobs run on 501 and 502.
+runbook: docs/runbooks/post-deploy/forgejo.md
+
 terraform:
   vmid: 216
   hostname: forge

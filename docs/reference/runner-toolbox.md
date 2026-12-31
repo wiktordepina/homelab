@@ -48,9 +48,9 @@ Invoking `./run/execute_runner` from a developer machine is unsupported by desig
 | Operation | Arguments | Reads | Changes |
 |---|---|---|---|
 | `terraform_lxc` | `<vmid> <action>` | `config/lxc/<vmid>.yaml` | The container on Proxmox |
-| `ansible_lxc` | `<vmid>` | `config/lxc/<vmid>.yaml` | The container, and its Proxmox config if `pve_extra` is set |
+| `ansible_lxc` | `<vmid>` | `config/lxc/<vmid>.yaml` | The container, its Proxmox note, and its Proxmox config if `pve_extra` is set |
 | `terraform_vm` | `<vmid> <action>` | `config/vm/<vmid>.yaml` | The VM on Proxmox |
-| `ansible_vm` | `<vmid>` | `config/vm/<vmid>.yaml` | The VM |
+| `ansible_vm` | `<vmid>` | `config/vm/<vmid>.yaml` | The VM, and its Proxmox note |
 | `ansible_external_host` | `<hostname>` | `config/external-hosts/<hostname>.yml` | The external host |
 | `terraform_dns` | `<action>` | `terraform/dns/`, `config/services.yaml` | Internal DNS records |
 | `ansible_pve` | none | `config/pve/playbook.yaml` | The Proxmox host |
@@ -60,13 +60,13 @@ Invoking `./run/execute_runner` from a developer machine is unsupported by desig
 
 **Per-LXC provisioning** (`terraform_lxc <vmid> <plan|apply|plan_destroy|destroy>`). Plan or apply the Terraform configuration under `terraform/lxc/` that creates and shapes one container, identified by VMID. The plan action is read-only and is the right way to preview changes; apply mutates Proxmox. `plan_destroy` previews a destroy without performing it.
 
-**Per-LXC configuration** (`ansible_lxc <vmid>`). Run the Ansible roles declared in `config/lxc/<vmid>.yaml`, in order. This assumes the container already exists and is reachable. If the file declares `pve_extra`, those lines are applied on the Proxmox host first, and the container is rebooted when one was added.
+**Per-LXC configuration** (`ansible_lxc <vmid>`). Run the Ansible roles declared in `config/lxc/<vmid>.yaml`, in order. This assumes the container already exists and is reachable. If the file declares `pve_extra`, those lines are applied on the Proxmox host first, and the container is rebooted when one was added. The container's [note](lxc-schema.md#description) is written on the Proxmox host last.
 
 Both operations refuse apply runners (`600-699`). Those are created and converged with `bootstrap/apply-runner`; see [create-runner](../runbooks/create-runner.md).
 
 **Per-VM provisioning** (`terraform_vm <vmid> <plan|apply|plan_destroy|destroy>`). Same shape as `terraform_lxc`, against `terraform/vm/` and `config/vm/<vmid>.yaml`. Used for the small subset of services that need a VM rather than an LXC; see [reference/vm-schema](vm-schema.md) for when that applies.
 
-**Per-VM configuration** (`ansible_vm <vmid>`). Same shape as `ansible_lxc`, but reads roles from `config/vm/<vmid>.yaml` and connects to the VM over SSH on the same `10.20.1.<vmid>` address as for LXCs.
+**Per-VM configuration** (`ansible_vm <vmid>`). Same shape as `ansible_lxc`, but reads roles from `config/vm/<vmid>.yaml` and connects to the VM over SSH on the same `10.20.1.<vmid>` address as for LXCs. It also connects to the Proxmox host, to write the VM's note.
 
 **Per-external-host configuration** (`ansible_external_host <hostname>`). Run the Ansible roles declared in `config/external-hosts/<hostname>.yml`, in order. There is no provisioning equivalent because the repository does not provision external hosts; the SSH user used for the connection comes from the host's `identity.ssh_user` field. See [concepts/external-hosts](../concepts/external-hosts.md).
 
@@ -76,7 +76,7 @@ Both operations refuse apply runners (`600-699`). Those are created and converge
 
 **Patch-drift report** (`patch_report <run-url>`). Probe every guest that starts on boot (except apply runners), the hypervisor and the external hosts over SSH, read-only, and report what is behind: pending security and other package updates, reboot or restart debt (a newer kernel installed, or processes still using a deleted shared library), running containers on a moving tag whose registry digest has moved or pinned by a digest whose tag has since been rebuilt, and pinned components behind their latest upstream release. The pins it checks, and where each one's upstream lives, are listed in `config/patching/upstreams.yaml`; a new pin is only watched once it has an entry there. A scheduled workflow runs it weekly and publishes only the totals in its job summary, because the repository is public and a per-host list of missing fixes would be a map for an attacker; the per-host digest goes to ntfy. `./run/patch-report` prints the full report on a workstation, over the workstation's own SSH access. Neither changes anything, so acting on the report remains a deliberate converge.
 
-**Repository linting** (`./run/lint`). Run the suite of static checks against the working tree. It also checks the service catalogue, renders the stack templates and confirms the workflow dropdowns match the config files. Like `./run/patch-report`, it is safe to run on a developer machine, since it neither reads secrets nor writes state.
+**Repository linting** (`./run/lint`). Run the suite of static checks against the working tree. It also checks the service catalogue, renders the stack templates and confirms the workflow dropdowns match the config files and that every guest has a `description`, and runs the toolbox's own unit tests from `runner-toolbox/tests/`. Like `./run/patch-report`, it is safe to run on a developer machine, since it neither reads secrets nor writes state.
 
 A few smaller operations exist for plumbing (`ntfy_workflow_status` for workflow notifications, `render_lxc_playbook`, `render_vm_playbook`, and `render_external_host_playbook` for generating per-host playbooks on demand) and are not normally invoked by hand.
 

@@ -1,4 +1,7 @@
 ---
+description: >-
+  Pi-hole and Unbound: DNS filtering and query logs for the network.
+
 terraform:
   vmid: 100
   hostname: pihole

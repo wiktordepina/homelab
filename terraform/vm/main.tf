@@ -97,4 +97,9 @@ resource "proxmox_vm_qemu" "vm" {
       }
     }
   }
+
+  # The description is the Proxmox note, which Ansible writes.
+  lifecycle {
+    ignore_changes = [description]
+  }
 }

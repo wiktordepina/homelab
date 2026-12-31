@@ -1,4 +1,7 @@
 ---
+description: >-
+  File server for `/zpool/share`, administered through Cockpit.
+
 terraform:
   vmid: 203
   hostname: fileserver

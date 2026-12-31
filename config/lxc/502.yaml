@@ -1,4 +1,9 @@
 ---
+description: >-
+  Forgejo Actions runner, second of two identical lanes. Runs CI jobs for
+  the repositories on 216.
+runbook: docs/runbooks/create-runner.md
+
 terraform:
   vmid: 502
   hostname: forge-runner-2

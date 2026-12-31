@@ -1,4 +1,12 @@
 ---
+description: >-
+  GitHub Actions apply runner: the machine that applies the homelab
+  repository to everything else.
+warning: >-
+  Built and converged by `bootstrap/apply-runner`, never by the LXC
+  workflow.
+runbook: docs/runbooks/create-runner.md
+
 terraform:
   vmid: 600
   hostname: github-runner

@@ -7,6 +7,15 @@
 #
 # No extra mounts: the agent's checkouts under ~/work are on the rootfs and are
 # lost on a rebuild, but everything there is pushed to the forge.
+description: >-
+  Claude Code workstation, where agents work unattended on forge
+  repositories. maitre-d runs their board, sessions and schedule. A VM so
+  that the agents get a kernel boundary of their own.
+warning: >-
+  The agents' checkouts live on the root disk. A rebuild loses anything not
+  pushed to the forge.
+runbook: docs/runbooks/post-deploy/claude-code-workstation.md
+
 terraform:
   vmid: 218
   hostname: workstation

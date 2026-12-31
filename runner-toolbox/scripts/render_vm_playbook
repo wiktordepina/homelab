@@ -7,8 +7,9 @@ Usage:
 
 Reads ./config/vm/<vmid>.yaml and emits a playbook to stdout that targets the
 VM by IP and applies the roles/tasks declared under the `ansible:` key. There
-is no PVE-host preamble (VMs do not have an analog to LXC `pve_extra` — the
-provider handles every per-VM Proxmox setting).
+is no PVE-host preamble (VMs do not have an analog to LXC `pve_extra`: the
+provider handles every per-VM Proxmox setting), but a file with a `description`
+gets a final play on the PVE host that writes the VM's Proxmox note.
 
 A `wait_for_connection` pre-task is always emitted because freshly created
 VMs come back from `terraform apply` before cloud-init has finished bringing
@@ -23,6 +24,8 @@ Dependencies:
 
 import sys
 import ruamel.yaml as yaml
+
+from proxmox_note import note_plays
 
 vmid = sys.argv[1]
 
@@ -68,4 +71,4 @@ if ansible_roles:
 if ansible_tasks:
   playbook.update({'tasks': ansible_tasks})
 
-yml.dump([playbook], sys.stdout)
+yml.dump([playbook] + note_plays('vm', vmid, vm_conf), sys.stdout)
