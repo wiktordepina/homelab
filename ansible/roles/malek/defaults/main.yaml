@@ -2,9 +2,9 @@
 # The release to run, and what it must be: the tag's commit and the binary's
 # sha256, both from the release. A tag or binary that changed fails the
 # converge rather than changing the deploy.
-malek_version: "0.1.0"
-malek_commit: "87b0d4646b3616f854bfaeafd690f08a3f9d7339"
-malek_sha256: "fd4b534934d471de82de6009a228645692caf3d32a48fc6f3694690157caeee4"
+malek_version: "0.2.0"
+malek_commit: "72e6dc73ce4a3448525237377cade682248705c2"
+malek_sha256: "7dda043cc3ff00ce23ca6c958653f32c051cfd902575edbac49f03581db63e42"
 
 # The versions malek's own mise.toml pins. Change them with malek, not alone:
 # it reads the wording of Grype's warnings, and a new Syft makes it fetch every

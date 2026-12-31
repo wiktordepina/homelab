@@ -10,9 +10,9 @@ Runs malek once a day on its own LXC: it matches PVE's inventory of the homelab 
 2. runs `malek update`, up to three times, five minutes apart: squid keeps answering 503 for a few minutes after a failed DNS lookup;
 3. runs `malek match`, even when `update` failed, because whatever does not depend on the failed feed can still be checked.
 
-It fails if any step failed. Without a snapshot from today, or when the import failed, it stops before `match`: malek would match yesterday's snapshot again and save the answers over yesterday's counts.
+It fails if any step failed. Without a snapshot from today, or when the import failed, it stops before `match`, because malek refuses to match an earlier day's snapshot. A day that was missed stays missing.
 
-A failure sends one ntfy alert through the `host_alerts` role. `match` fails whenever something that should have been checked was not, and its alert gives only a number; the report has the names. A guest the inventory could not read therefore alerts twice, once from PVE and once from here. Nothing alerts when this host itself is down.
+A failure sends one ntfy alert through the `host_alerts` role. `match` fails whenever something that should have been checked was not, and its alert names up to three causes; the report lists everything. A guest the inventory could not read therefore alerts twice, once from PVE and once from here. Nothing alerts when this host itself is down.
 
 The converge ends by logging in to ntfy with the token, without sending anything, so it fails if ntfy's host has not been converged with the `malek` user. It enables the timer but does not start a run. A run takes hours when the cache is empty, and it fails when any guest or feed does.
 
