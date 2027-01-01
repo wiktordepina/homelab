@@ -2,9 +2,9 @@
 # The release to run, and what it must be: the tag's commit and the binary's
 # sha256, both from the release. A tag or binary that changed fails the
 # converge rather than changing the deploy.
-malek_version: "0.2.0"
-malek_commit: "72e6dc73ce4a3448525237377cade682248705c2"
-malek_sha256: "7dda043cc3ff00ce23ca6c958653f32c051cfd902575edbac49f03581db63e42"
+malek_version: "0.3.0"
+malek_commit: "5a5d21db7478fb919e927747018583e22c0c8ed0"
+malek_sha256: "210e9c2f23562978a38fc7ae6de88ef7a144b2d08d721f4381527234500a3771"
 
 # The versions malek's own mise.toml pins. Change them with malek, not alone:
 # it reads the wording of Grype's warnings, and a new Syft makes it fetch every
@@ -54,6 +54,10 @@ malek_egress_allowlist:
   - security-tracker.debian.org
   - www.cisa.gov
   - grype.anchore.io
+  # the apps' own advisories
+  - api.github.com
+  - api.osv.dev
+  - codeberg.org
   # GitHub's registry. Not all of githubusercontent.com, which serves anyone's
   # files. lscr.io (linuxserver) hands its images over to it.
   - ghcr.io
