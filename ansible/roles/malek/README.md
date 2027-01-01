@@ -31,7 +31,9 @@ Use `malek-report`, not `malek`: as root, `malek` opens an empty database of roo
 ## The fences
 
 - **Inbound**, a table of the role's own, `inet ingress`: SSH from the usual sources and node_exporter from Prometheus. malek listens on nothing.
-- **Outbound**, the `egress_proxy` role: the service reaches the internet through squid. squid allows only the names in `malek_egress_allowlist`: the feeds and the registries the homelab's images come from. ntfy is the only LAN destination besides the resolver. To see what a new image needs, set `malek_egress_enforce: false` for one run and read squid's log, as the [egress_proxy](../egress_proxy/README.md#observation-then-enforcement) role describes.
+- **Outbound**, the `egress_proxy` role: the service reaches the internet through squid. squid allows only the names in `malek_egress_allowlist`: the feeds, the sources of the apps' own advisories (GitHub, OSV and Codeberg), and the registries the homelab's images come from. ntfy is the only LAN destination besides the resolver. To see what a new image needs, set `malek_egress_enforce: false` for one run and read squid's log, as the [egress_proxy](../egress_proxy/README.md#observation-then-enforcement) role describes.
+
+GitHub allows 60 requests an hour without a token, shared by everything behind the house's address. An update needs about 13, so the three tries fit, but several runs by hand within an hour may not.
 
 An image from a registry that is not on the allowlist cannot be fetched, and fails the run every day until it is added. Registries hand their layers to other hosts, sometimes to several. A domain that belongs to the registry can be allowed with a leading dot. Never allow a shared storage domain that way, because anyone can have a bucket there.
 
