@@ -2,9 +2,9 @@
 # The release to run, and what it must be: the tag's commit and the binary's
 # sha256, both from the release. A tag or binary that changed fails the
 # converge rather than changing the deploy.
-malek_version: "0.4.0"
-malek_commit: "5edfcabbd8446d67d44b6e3a57c4a115dbfe55e9"
-malek_sha256: "1b72f71cb9579b9eaccf6758328d8540eadedc9ac7e25263af5467a7aace8e06"
+malek_version: "0.5.0"
+malek_commit: "587186a3f4fccfd3725a0401a92eaafe3b1d84cd"
+malek_sha256: "71d5cae69f05b7f6102a15d4728dc10beaac2d672136c7f6760165ef3b039bb4"
 
 # The versions malek's own mise.toml pins. Change them with malek, not alone:
 # it reads the wording of Grype's warnings, and a new Syft makes it fetch every
@@ -60,6 +60,10 @@ malek_egress_allowlist:
   - codeberg.org
   # Proxmox's advisories, which are posts in its forum
   - forum.proxmox.com
+  # for the OPNsense firewall: FreeBSD's list of vulnerable packages, and the
+  # repository that OPNsense installs updates from
+  - vuxml.freebsd.org
+  - pkg.opnsense.org
   # GitHub's registry. Not all of githubusercontent.com, which serves anyone's
   # files. lscr.io (linuxserver) hands its images over to it.
   - ghcr.io
