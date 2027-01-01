@@ -4,8 +4,8 @@
 Exits 1 if any step failed. A failed `update` is tried again, because a feed can
 be out of reach for a few minutes. `match` runs even when every try failed, because
 whatever does not depend on the failed feed can still be checked. It does not
-run without a snapshot from today: malek would match yesterday's again and save
-today's answers over yesterday's counts.
+run without a snapshot from today, because malek refuses to match an earlier
+one. Checking here first lets it wait for a snapshot that is late.
 """
 
 import argparse
